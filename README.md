@@ -1,355 +1,355 @@
 <img width="1200" alt="Labs" src="https://user-images.githubusercontent.com/99700157/213291931-5a822628-5b8a-4768-980d-65f324985d32.png">
 
 <p>
- <h3 align="center">Chainstack is the leading suite of services connecting developers with Web3 infrastructure</h3>
+  <h3 align="center">Chainstack là bộ dịch vụ hàng đầu kết nối các nhà phát triển với hạ tầng Web3</h3>
 </p>
 
 <p align="center">
-  • <a target="_blank" href="https://chainstack.com/?utm_source=github&utm_medium=referral&utm_campaign=pumpfun-bonkfun-bot">Homepage</a> •
-  <a target="_blank" href="https://chainstack.com/protocols/?utm_source=github&utm_medium=referral&utm_campaign=pumpfun-bonkfun-bot">Supported protocols</a> •
-  <a target="_blank" href="https://chainstack.com/blog/?utm_source=github&utm_medium=referral&utm_campaign=pumpfun-bonkfun-bot">Chainstack blog</a> •
-  <a target="_blank" href="https://docs.chainstack.com/reference/blockchain-apis?utm_source=github&utm_medium=referral&utm_campaign=pumpfun-bonkfun-bot">Blockchain API reference</a> • <br> 
-  • <a target="_blank" href="https://console.chainstack.com/sign-up?utm_source=github&utm_medium=referral&utm_campaign=pumpfun-bonkfun-bot">Start for free</a> •
+  • <a target="_blank" href="https://chainstack.com/?utm_source=github&utm_medium=referral&utm_campaign=pumpfun-bonkfun-bot">Trang chủ</a> •
+  <a target="_blank" href="https://chainstack.com/protocols/?utm_source=github&utm_medium=referral&utm_campaign=pumpfun-bonkfun-bot">Các protocol được hỗ trợ</a> •
+  <a target="_blank" href="https://chainstack.com/blog/?utm_source=github&utm_medium=referral&utm_campaign=pumpfun-bonkfun-bot">Blog Chainstack</a> •
+  <a target="_blank" href="https://docs.chainstack.com/reference/blockchain-apis?utm_source=github&utm_medium=referral&utm_campaign=pumpfun-bonkfun-bot">Tài liệu tham khảo Blockchain API</a> • <br> 
+  • <a target="_blank" href="https://console.chainstack.com/sign-up?utm_source=github&utm_medium=referral&utm_campaign=pumpfun-bonkfun-bot">Bắt đầu miễn phí</a> •
 </p>
 
-A Solana trading bot for **pump.fun** and for **letsbonk.fun**, **StonkFun** and every other launchpad on Raydium LaunchLab. It watches for new coins, buys them, and sells on a strategy you configure. [`cookbook/`](cookbook/) has one standalone script per action, useful even if you never run the bot.
+Bot giao dịch Solana cho **pump.fun** và các launchpad trên Raydium LaunchLab như **letsbonk.fun**, **StonkFun**. Bot theo dõi các coin mới tạo, mua chúng, và bán theo chiến lược bạn cấu hình. Thư mục [`cookbook/`](cookbook/) chứa các script độc lập cho từng hành động, hữu ích ngay cả khi bạn không chạy bot.
 
-For a step-by-step guide, see [Solana: Creating a trading and sniping pump.fun bot](https://docs.chainstack.com/docs/solana-creating-a-pumpfun-bot?utm_source=github&utm_medium=referral&utm_campaign=pumpfun-bonkfun-bot). Where the guide and this README differ, follow the README.
+Để xem hướng dẫn từng bước, tham khảo [Solana: Tạo bot trading và sniping pump.fun](https://docs.chainstack.com/docs/solana-creating-a-pumpfun-bot?utm_source=github&utm_medium=referral&utm_campaign=pumpfun-bonkfun-bot). Nếu hướng dẫn và README này khác nhau, hãy theo dõi README.
 
-> **Also by Chainstack** — if you prefer a terminal interface or want to give an AI agent trading capabilities:
-> - [**pumpfun-cli**](https://github.com/chainstacklabs/pumpfun-cli) — CLI for trading on pump.fun and Raydium LaunchLab launchpads (letsbonk.fun, StonkFun) and launching pump.fun coins; routes each trade to the bonding curve, PumpSwap or Raydium CPMM.
-> - [**pumpclaw**](https://github.com/chainstacklabs/pumpclaw) — agent skill that lets AI assistants (OpenClaw, Claude Code, Cursor, Codex) use pumpfun-cli.
-
----
-
-**🚨 Scam alert:** scam bots post in Issues with links to sites that drain your wallet. Never share your private key, and don't follow links in issue comments. Deleted comments were scams; genuine contributors are welcome. Chainstack has no token and doesn't endorse any. Token addresses in this repo are only examples.
-
-**⚠️ Not for production:** this code is for learning. We take no responsibility for the code or how it is used.
+> **Cũng bởi Chainstack** — nếu bạn thích giao diện terminal hoặc muốn cung cấp khả năng trading cho AI agent:
+> - [**pumpfun-cli**](https://github.com/chainstacklabs/pumpfun-cli) — CLI để trade trên pump.fun và các launchpad Raydium LaunchLab (letsbonk.fun, StonkFun) và tạo coin pump.fun; định tuyến từng trade đến bonding curve, PumpSwap hoặc Raydium CPMM.
+> - [**pumpclaw**](https://github.com/chainstacklabs/pumpclaw) — skill agent cho phép các AI assistant (OpenClaw, Claude Code, Cursor, Codex) sử dụng pumpfun-cli.
 
 ---
 
-## Getting started
+**🚨 Cảnh báo lừa đảo:** các bot lừa đảo đăng trong Issues với link đến các trang web rút tiền ví. **Không bao giờ chia sẻ private key**, và không click vào link trong comment issue. Các comment đã xóa là lừa đảo; người đóng góp thực sự được chào đón. Chainstack không có token và không chứng thực token nào. Các địa chỉ token trong repo này chỉ là ví dụ.
 
-### 1. Prerequisites
+**⚠️ Không dùng cho production:** code này dành cho mục đích học tập. Chúng tôi không chịu trách nhiệm về code hoặc cách sử dụng.
 
-Install [uv](https://github.com/astral-sh/uv), a fast Python package manager. The project needs **Python 3.11+**; uv uses your installed Python if it is new enough and downloads one otherwise.
+---
 
-### 2. Clone and install
+## Bắt đầu
+
+### 1. Yêu cầu cài đặt
+
+Cài đặt [uv](https://github.com/astral-sh/uv), trình quản lý package Python nhanh. Dự án cần **Python 3.11+**; uv sẽ dùng Python đã cài nếu đủ mới, nếu không sẽ tự tải về.
+
+### 2. Clone và cài đặt
 
 ```bash
 git clone https://github.com/chainstacklabs/pumpfun-bonkfun-bot.git
 cd pumpfun-bonkfun-bot
 
-uv sync                        # create .venv and install dependencies
+uv sync                        # tạo .venv và cài dependencies
 source .venv/bin/activate      # Unix/macOS — Windows: .venv\Scripts\activate
-uv pip install -e .            # install the bot as an editable package
+uv pip install -e .            # cài bot như package editable
 ```
 
-### 3. Set your credentials
+### 3. Cấu hình thông tin xác thực
 
 ```bash
 cp .env.example .env
 ```
 
-Fill in `.env`:
+Điền thông tin vào `.env`:
 
-| Variable | Purpose |
+| Biến | Mục đích |
 |---|---|
-| `SOLANA_NODE_RPC_ENDPOINT` | HTTPS RPC endpoint |
-| `SOLANA_NODE_WSS_ENDPOINT` | WebSocket endpoint, for the `logs` and `blocks` listeners |
-| `SOLANA_PRIVATE_KEY` | Base58 private key of the trading wallet |
-| `GEYSER_ENDPOINT`, `GEYSER_API_TOKEN` | Geyser endpoint and token, for the `geyser` and `shreds` listeners; the bot takes the auth type from `geyser.auth_type` in its YAML |
-| `KEYSTORE_PASSWORD` | Optional: password of an [encrypted keystore](#encrypted-keystore), if you use one instead of `SOLANA_PRIVATE_KEY` |
+| `SOLANA_NODE_RPC_ENDPOINT` | Endpoint RPC HTTPS |
+| `SOLANA_NODE_WSS_ENDPOINT` | Endpoint WebSocket, cho listener `logs` và `blocks` |
+| `SOLANA_PRIVATE_KEY` | Private key base58 của ví trading |
+| `GEYSER_ENDPOINT`, `GEYSER_API_TOKEN` | Endpoint và token Geyser, cho listener `geyser` và `shreds`; bot lấy auth type từ `geyser.auth_type` trong YAML |
+| `KEYSTORE_PASSWORD` | Tùy chọn: mật khẩu của [encrypted keystore](#encrypted-keystore), nếu dùng thay vì `SOLANA_PRIVATE_KEY` |
 
-Public RPC endpoints can't keep up with the bot. See [Throughput and rate limits](#throughput-and-rate-limits).
+Endpoint RPC công cộng không thể đáp ứng tốc độ của bot. Xem [Thông lượng và giới hạn rate](#thông-lượng-và-giới-hạn-rate).
 
-### 4. Configure a bot
+### 4. Cấu hình bot
 
-Each YAML file in `bots/` is one bot, and its comments explain the settings. Start from the one for the listener you want:
+Mỗi file YAML trong `bots/` là một bot, và các comment trong file giải thích các setting. Bắt đầu từ file tương ứng listener bạn muốn:
 
 | File | Listener | Platform |
 |---|---|---|
-| `bot-sniper-1-geyser.yaml` | `geyser` — fastest, needs a Geyser endpoint | `pump_fun` |
-| `bot-sniper-2-logs.yaml` | `logs` — `logsSubscribe`, supported by every provider | `pump_fun` |
-| `bot-sniper-3-blocks.yaml` | `blocks` — `blockSubscribe`, not supported by every provider | `pump_fun` |
-| `bot-sniper-5-shreds.yaml` | `shreds` — sees coins before `geyser` does, but misses coins created through a router | `pump_fun` |
+| `bot-sniper-1-geyser.yaml` | `geyser` — nhanh nhất, cần endpoint Geyser | `pump_fun` |
+| `bot-sniper-2-logs.yaml` | `logs` — `logsSubscribe`, được mọi provider hỗ trợ | `pump_fun` |
+| `bot-sniper-3-blocks.yaml` | `blocks` — `blockSubscribe`, không phải provider nào cũng hỗ trợ | `pump_fun` |
+| `bot-sniper-5-shreds.yaml` | `shreds` — thấy coin trước `geyser`, nhưng bỏ lỡ coin tạo qua router | `pump_fun` |
 | `bot-sniper-6-stonkfun.yaml` | `geyser` | `stonk_fun` |
 
-`platform` is `"pump_fun"`, `"launchlab"`, `"lets_bonk"` or `"stonk_fun"`. pump.fun works with all four listeners; the LaunchLab platforms work with `blocks`, `geyser` and `shreds`, not `logs`. The bot refuses an invalid pair at startup.
+`platform` là `"pump_fun"`, `"launchlab"`, `"lets_bonk"` hoặc `"stonk_fun"`. pump.fun hoạt động với cả 4 listener; các platform LaunchLab hoạt động với `blocks`, `geyser` và `shreds`, **không** dùng `logs`. Bot sẽ từ chối cặp không hợp lệ khi khởi động.
 
-`pump_bot` runs every bot with `enabled: true`. Only `bot-sniper-1-geyser.yaml` ships enabled. Without a Geyser endpoint, disable it and enable another, or run one file with `--config`.
+`pump_bot` chạy mọi bot có `enabled: true`. Chỉ `bot-sniper-1-geyser.yaml` được ship enabled. Nếu không có endpoint Geyser, hãy disable nó và enable bot khác, hoặc chạy một file với `--config`.
 
-### 5. Run
+### 5. Chạy
 
-Run from the folder that holds `bots/`:
+Chạy từ thư mục chứa `bots/`:
 
 ```bash
-pump_bot                                        # every enabled bot
-pump_bot --config bots/bot-sniper-2-logs.yaml   # only this bot, even if it says enabled: false
-pump_bot --verbose                              # every log line on the terminal, not only events
-uv run src/bot_runner.py                        # same as pump_bot, without the installed command
+pump_bot                                        # mọi bot enabled
+pump_bot --config bots/bot-sniper-2-logs.yaml   # chỉ bot này, dù enabled: false
+pump_bot --verbose                              # mọi dòng log ra terminal, không chỉ event
+uv run src/bot_runner.py                        # giống pump_bot, không cần command đã cài
 ```
 
-Each bot logs its wallet address at startup. After that, the terminal shows one short colored line per event: a coin found, a buy, an exit, a sale with its profit or loss, a skipped coin, a warning. `--verbose` adds the detail (prices, confirmations, fees, cleanup). Set `NO_COLOR=1` to turn color off.
+Mỗi bot log địa chỉ ví khi khởi động. Sau đó terminal hiển thị một dòng ngắn có màu cho mỗi event: coin tìm thấy, mua, thoát, bán với lãi/lỗ, coin bỏ qua, cảnh báo. `--verbose` thêm chi tiết (giá, xác nhận, phí, cleanup). Đặt `NO_COLOR=1` để tắt màu.
 
-A bot that can't start (an invalid config, a wallet that won't unlock, an `rpc_endpoint` that doesn't answer) is skipped with one line saying why. Exit status: 0 when every enabled bot ran without an error, 1 otherwise, 130 after Ctrl+C and 143 after SIGTERM. SIGTERM stops the bots the same way as Ctrl+C.
+Bot không thể khởi động (config sai, ví không mở khóa được, `rpc_endpoint` không phản hồi) sẽ bị bỏ qua với một dòng giải thích. Exit status: 0 khi mọi bot enabled chạy không lỗi, 1 ngược lại, 130 sau Ctrl+C và 143 sau SIGTERM. SIGTERM dừng bot giống như Ctrl+C.
 
 ## Output
 
-The bot writes these files in the folder it runs from:
+Bot ghi các file sau trong thư mục chạy:
 
-| Path | Contents |
+| Đường dẫn | Nội dung |
 |---|---|
-| `logs/<bot name>_<timestamp>.log` | Every log line, in full |
-| `trades/trades.log` | One JSON line per buy and sell |
-| `trades/sessions.log` | One JSON line per session summary |
-| `positions/<bot name>.json` | Open positions, [resumed on the next start](#positions-survive-a-restart) |
+| `logs/<tên bot>_<timestamp>.log` | Mọi dòng log, đầy đủ |
+| `trades/trades.log` | Một dòng JSON cho mỗi mua và bán |
+| `trades/sessions.log` | Một dòng JSON cho mỗi tóm tắt session |
+| `positions/<tên bot>.json` | Vị thế mở, [khôi phục lần chạy sau](#vị-thế-sống-sót-sau-khởi-động-lại) |
 
-Main fields in `trades/trades.log`:
+Các trường chính trong `trades/trades.log`:
 
-- `bot` — the bot that traded, so several bots can share the file (`null` for `sell-all` sales).
-- `platform` — where the coin launched.
-- `venue` — where the trade went: `bonding curve`, `PumpSwap` (pump.fun) or `Raydium CPMM` (LaunchLab).
-- `price` — for a buy, the fill price that take profit and stop loss count from; for a sell, the price per token received.
-- `quote_amount` — what the wallet received, negative when it spent, protocol fees included.
-- `network_fee_sol`, `rent_deposit_sol`, `rent_refund_sol` — the transaction fee, and rent paid into or returned from token accounts.
-- `pnl` — on a sell, that sale's realized profit or loss in the quote asset.
-- `from_chain: false` — the transaction couldn't be read in time, so the figures are estimates.
+- `bot` — bot thực hiện trade, để nhiều bot có thể dùng chung file (`null` cho bán `sell-all`).
+- `platform` — nơi coin được launch.
+- `venue` — nơi trade diễn ra: `bonding curve`, `PumpSwap` (pump.fun) hoặc `Raydium CPMM` (LaunchLab).
+- `price` — cho mua: giá fill mà take profit và stop loss tính từ; cho bán: giá nhận được mỗi token.
+- `quote_amount` — số lượng ví nhận được, âm khi chi, bao gồm phí protocol.
+- `network_fee_sol`, `rent_deposit_sol`, `rent_refund_sol` — phí giao dịch, và rent gửi vào hoặc hoàn lại từ token account.
+- `pnl` — khi bán, lãi/lỗ thực hiện của giao dịch đó tính bằng quote asset.
+- `from_chain: false` — không đọc được giao dịch kịp thời, nên số liệu là ước lượng.
 
-Profit and loss come from each trade's transaction. Every sale logs its PnL, and the sale that empties a position logs `Final PnL`, which for a SOL quote includes network fees. Rent for the wallet's own token accounts doesn't count as a loss, since cleanup returns it. Rent for an account the wallet can't close, such as pump.fun's creator fee vault, does.
+Lãi và lỗ đến từ giao dịch của từng trade. Mọi bán log PnL, và giao dịch bán làm rỗng vị thế log `Final PnL`, bao gồm phí mạng khi quote là SOL. Rent cho token account của ví không tính lỗ, vì cleanup trả lại. Rent cho account ví không đóng được (ví dụ vault phí creator của pump.fun) thì tính lỗ.
 
-When a bot stops, it prints a session summary — trades, exit reasons, realized PnL per quote asset, fees, rent, and positions left for the next start — and appends it to `trades/sessions.log`.
+Khi bot dừng, nó in tóm tắt session — các trade, lý do thoát, PnL thực hiện theo quote asset, phí, rent, và vị thế còn lại cho lần chạy sau — và ghi thêm vào `trades/sessions.log`.
 
-## Configuration reference
+## Tham khảo cấu hình
 
-The YAML files are commented inline. The main sections:
+File YAML có comment inline. Các section chính:
 
-- **`private_key`** or **`keystore`** — the trading wallet: a raw key, or the path to an [encrypted keystore](#encrypted-keystore).
-- **`trade`** — `buy_amount` (in SOL), slippage, `exit_strategy` (`time_based`, `tp_sl`, `manual`), [`entry`](#migration-entry), [`max_open_positions`](#several-positions-at-once) and [`extreme_fast_mode`](#extreme-fast-mode).
-  - `min_wallet_balance` (SOL, optional) — below this balance the bot stops buying; open positions still exit. Buying resumes once the balance is back above it. The check never delays a buy.
-- **`priority_fees`** — fixed or dynamic. Dynamic makes an extra RPC call, which slows the buy.
-- **`filters`** — `listener_type`, name and creator matching (`match_string`, and `bro_address`, the wallet that signed the launch), `marry_mode` (buy only, never sell) and `yolo_mode` (keep trading instead of stopping after one coin).
-  - `max_token_age` (checked once, in seconds since the bot detected the coin, not its age on chain). A slow listener lets older coins through; set `age_from: chain` to count from the slot the coin was created in instead. It adds no RPC call to the buy.
-  - `checks` (optional) — more checks before a buy: built-in `mayhem` and `top_holders`, or your own. See [Pre-buy checks](docs/pre-buy-checks.md).
-- **`retries`** — submission attempts, and the waits after creation, after a buy and before the next coin.
-- **`timing.token_wait_timeout`** — with `yolo_mode: false` the bot trades one coin and exits; this is how long it waits for a coin that passes the filters. Default 120 seconds.
-- **`cleanup`** — when to close token accounts and get their rent back: `disabled`, `on_fail` (after a failed buy), `after_sell` (once each coin is sold) or `post_session` (when the session ends).
-  - `post_session` closes the accounts of the coins it traded, then every other empty token account in the wallet. It never closes quote-asset accounts (wSOL, USDC) or those of coins still in the positions file.
-  - `force_close_with_burn` — burn the tokens left in a traded coin's account before closing it. `post_session` burns nothing under `exit_strategy: manual` or `marry_mode`, since those coins are meant to be held.
-  - `burn_given_up_below` (SOL, optional; needs `after_sell` or `post_session`) — at the end of a session, burn a coin the bot gave up selling if it is worth less than this, close its account and drop it from the positions file. Only SOL-quoted coins are burned.
-  - `with_priority_fee` (default `true`) — send closes and burns with the bot's priority fee.
-- **`node.max_rps`** — requests per second; match it to your provider's plan. Default 25.
+- **`private_key`** hoặc **`keystore`** — ví trading: key thô, hoặc đường dẫn đến [encrypted keystore](#encrypted-keystore).
+- **`trade`** — `buy_amount` (SOL), slippage, `exit_strategy` (`time_based`, `tp_sl`, `manual`), [`entry`](#migration-entry), [`max_open_positions`](#nhiều-vị-thế-cùng-lúc) và [`extreme_fast_mode`](#extreme-fast-mode).
+  - `min_wallet_balance` (SOL, tùy chọn) — dưới mức này bot ngừng mua; vị thế mở vẫn thoát. Mua tiếp khi số dư quay trở lại. Kiểm tra này không làm chậm mua.
+- **`priority_fees`** — cố định hoặc động. Dynamic thêm một RPC call, làm chậm mua.
+- **`filters`** — `listener_type`, khớp tên và creator (`match_string`, và `bro_address`, ví ký launch), `marry_mode` (chỉ mua, không bán) và `yolo_mode` (tiếp tục trade thay vì dừng sau một coin).
+  - `max_token_age` (kiểm tra một lần, giây kể từ khi bot detect coin, không phải tuổi on-chain). Listener chậm để coin cũ đi qua; đặt `age_from: chain` để đếm từ slot coin được tạo. Không thêm RPC call cho mua.
+  - `checks` (tùy chọn) — thêm kiểm tra trước khi mua: built-in `mayhem` và `top_holders`, hoặc tự viết. Xem [Pre-buy checks](docs/pre-buy-checks.md).
+- **`retries`** — số lần thử submit, và các thời gian chờ sau tạo, sau mua, trước coin tiếp theo.
+- **`timing.token_wait_timeout`** — với `yolo_mode: false` bot trade một coin rồi thoát; đây là thời gian chờ coin pass filters. Mặc định 120 giây.
+- **`cleanup`** — khi nào đóng token account và lấy lại rent: `disabled`, `on_fail` (sau mua thất bại), `after_sell` (sau khi bán từng coin) hoặc `post_session` (khi session kết thúc).
+  - `post_session` đóng account của coin đã trade, sau đó mọi token account trống khác trong ví. Không bao giờ đóng account quote-asset (wSOL, USDC) hoặc coin còn trong file positions.
+  - `force_close_with_burn` — burn token còn lại trong account coin đã trade trước khi đóng. `post_session` không burn dưới `exit_strategy: manual` hoặc `marry_mode`, vì các coin này được giữ lại.
+  - `burn_given_up_below` (SOL, tùy chọn; cần `after_sell` hoặc `post_session`) — cuối session, burn coin bot bỏ bán nếu giá trị dưới ngưỡng này, đóng account và xóa khỏi file positions. Chỉ coin quote SOL được burn.
+  - `with_priority_fee` (mặc định `true`) — gửi đóng và burn với priority fee của bot.
+- **`node.max_rps`** — request mỗi giây; khớp với plan provider. Mặc định 25.
 
 ### Extreme fast mode
 
-With `extreme_fast_mode: true`, the bot buys a fixed number of tokens (`extreme_fast_token_amount`) without reading the price first. The buy goes out sooner, but you don't know the price per token in advance.
+Với `extreme_fast_mode: true`, bot mua số token cố định (`extreme_fast_token_amount`) **không đọc giá trước**. Mua nhanh hơn, nhưng bạn không biết giá mỗi token trước.
 
-Usually the bot then makes no RPC call between detecting a coin and sending the buy. If the listener couldn't decode everything the buy needs, the bot reads the curve once first:
+Thường thì bot **không gọi RPC** giữa detect coin và gửi mua. Nếu listener không decode đủ thông tin mua cần, bot đọc curve một lần trước:
 
-- `curve_refresh_budget` (seconds, default 2.0) — how long that read may take before the bot skips the coin. Raise it to buy more coins on a slow endpoint; lower it to skip faster.
-- `trust_create_event` (default `true`) — set `false` to always read the curve first.
+- `curve_refresh_budget` (giây, mặc định 2.0) — thời gian cho phép đọc curve trước khi bot bỏ qua coin. Tăng để mua nhiều coin hơn trên endpoint chậm; giảm để bỏ qua nhanh hơn.
+- `trust_create_event` (mặc định `true`) — đặt `false` để luôn đọc curve trước.
 
-A coin that has already graduated trades in its pool: PumpSwap for pump.fun, Raydium CPMM for LaunchLab. This mode skips such coins, because a pool buy is sized from the pool. With the mode off, the bot buys them there for exactly the configured amount.
+Coin đã graduate trade ở pool: PumpSwap cho pump.fun, Raydium CPMM cho LaunchLab. Mode này bỏ qua coin đó, vì pool buy được size từ pool. Tắt mode thì bot mua ở pool với đúng số lượng cấu hình.
 
 ### Migration entry
 
-`trade.entry` sets what the bot buys:
+`trade.entry` quyết định bot mua gì:
 
-- `new_launch` (default) — new coins, on their bonding curve.
-- `migration` — coins as they graduate: a pump.fun coin in its new PumpSwap pool, a LaunchLab coin in its Raydium CPMM pool. LaunchLab coins that move to Raydium AMM v4 are not supported.
+- `new_launch` (mặc định) — coin mới, trên bonding curve.
+- `migration` — coin khi graduate: coin pump.fun vào PumpSwap pool mới, coin LaunchLab vào Raydium CPMM pool. Coin LaunchLab chuyển sang Raydium AMM v4 **không hỗ trợ**.
 
 ```yaml
 trade:
   entry: "migration"
-  extreme_fast_mode: false   # required: a pool buy is sized from the pool
+  extreme_fast_mode: false   # bắt buộc: pool buy size từ pool
 ```
 
-Every listener the platform supports reports migrations. Filters, `quote_amounts` and exit strategies work as for launches, except:
+Mọi listener platform hỗ trợ đều report migration. Filters, `quote_amounts` và exit strategies hoạt động như launch, trừ:
 
-- `match_string` checks the coin's on-chain metadata, and `bro_address` the creator its curve records.
-- `max_token_age` is checked once, counting from when the bot detected the migration, not from the coin's creation.
-- The bot waits for the new pool to be readable, then waits `wait_after_creation` and buys.
-- A LaunchLab coin is bought only if its curve uses a platform config the bot trades.
+- `match_string` check metadata on-chain của coin, và `bro_address` là creator mà curve ghi nhận.
+- `max_token_age` kiểm tra một lần, đếm từ khi bot detect migration, không phải tạo coin.
+- Bot đợi pool mới đọc được, rồi chờ `wait_after_creation` và mua.
+- Coin LaunchLab chỉ được mua nếu curve dùng platform config bot trade.
 
-### Several positions at once
+### Nhiều vị thế cùng lúc
 
-By default the bot holds one coin at a time. With `yolo_mode: true`, `trade.max_open_positions` (1–100, default 1) lets it hold more:
+Mặc định bot giữ một coin tại một thời điểm. Với `yolo_mode: true`, `trade.max_open_positions` (1–100, mặc định 1) cho phép giữ nhiều hơn:
 
 ```yaml
 trade:
   max_open_positions: 3
 ```
 
-Buys still go out one at a time, and each position then runs its own exit. While every slot is taken, new coins wait in a queue, and `max_token_age` decides whether they are still bought. Positions under `exit_strategy: manual` or `marry_mode` are never sold, so they don't take a slot. On shutdown, open positions stay in the wallet and resume on the next start.
+Mua vẫn đi từng cái một, và mỗi vị thế chạy exit strategy riêng. Khi mọi slot đã đầy, coin mới chờ trong queue, và `max_token_age` quyết định có còn mua không. Vị thế dưới `exit_strategy: manual` hoặc `marry_mode` không bao giờ bán, nên không chiếm slot. Khi tắt bot, vị thế mở ở lại ví và khôi phục lần chạy sau.
 
-### Positions survive a restart
+### Vị thế sống sót sau khởi động lại
 
-The bot saves each position it monitors (`tp_sl` or `time_based`) to `positions/<bot name>.json` as soon as the buy is sent, and removes it once sold. On the next start it resumes them before taking new coins, under the current exit strategy (not under `manual` or `marry_mode`, which sell nothing): `max_hold_time` and `wait_after_buy` count from the original buy, take profit and stop loss from the entry price. A `time_based` position whose time ran out while the bot was down sells right away.
+Bot lưu từng vị thế monitor (`tp_sl` hoặc `time_based`) vào `positions/<tên bot>.json` ngay khi gửi mua, và xóa khi bán. Lần chạy sau nó khôi phục chúng trước khi lấy coin mới, dưới exit strategy hiện tại (không phải `manual` hay `marry_mode`, vốn không bán): `max_hold_time` và `wait_after_buy` đếm từ mua gốc, take profit và stop loss từ entry price. Vị thế `time_based` hết hạn khi bot down sẽ bán ngay.
 
-- **Pending buys.** A buy whose outcome is unknown, after a timeout or a crash, is saved as `pending` with its signature. The bot looks the signature up and keeps the position at what the transaction shows, or clears it if the buy failed.
-- **The wallet decides what's left.** If the wallet no longer holds a coin (sold or burned by hand), the position is cleared, not sold again. If it holds less than was bought, the bot sells what it holds.
-- **Given-up positions.** When a sale runs out of attempts, the position is marked `given_up` with the reason and listed in the session summary. It stays in the file and is tried again on the next start.
-- **Other wallets and platforms.** Each position records the wallet and platform that bought it. A bot running with another wallet or `platform` leaves it in the file untouched. No coin in the file is bought again.
+- **Mua chờ xác nhận (Pending buys).** Mua có kết quả không xác định, sau timeout hoặc crash, lưu là `pending` với signature. Bot tra signature và giữ vị thế theo giao dịch cho thấy, hoặc xóa nếu mua thất bại.
+- **Ví quyết định cái còn lại.** Nếu ví không còn coin (đã bán hoặc burn thủ công), vị thế bị xóa, không bán lại. Nếu giữ ít hơn đã mua, bot bán phần còn lại.
+- **Vị thế bỏ qua (Given-up positions).** Khi bán hết attempts, vị thế đánh dấu `given_up` với lý do và liệt kê trong tóm tắt session. Nó ở lại file và thử lại lần chạy sau.
+- **Ví và platform khác.** Mỗi vị thế ghi ví và platform mua nó. Bot chạy với ví hoặc `platform` khác để nguyên trong file. Không coin nào trong file được mua lại.
 
-To stop the bot managing a coin, stop the bot and delete the coin's entry from the file.
+Để bot ngừng quản lý coin, dừng bot và xóa entry của coin khỏi file.
 
-The file is named after the bot's `name`. Give each bot its own name: bots that share one get separate files and a warning. If you rename a bot, rename its file too. Only one process can use a positions file at a time, so a bot whose file is in use doesn't start. A file the bot can't read is moved aside to `<name>.json.unreadable`.
+File đặt tên theo `name` của bot. Mỗi bot nên có name riêng: bot share name cùng được file riêng và cảnh báo. Nếu đổi tên bot, hãy đổi tên file. Chỉ một process dùng một positions file tại một thời điểm, nên bot có file đang dùng không khởi động. File bot không đọc được được chuyển sang `<name>.json.unreadable`.
 
-### Check and close positions
+### Kiểm tra và đóng vị thế
 
 ```bash
 pump_bot_positions status bots/bot-sniper-1-geyser.yaml
 pump_bot_positions sell-all bots/bot-sniper-1-geyser.yaml
 ```
 
-- `status` lists each position with its venue, amount, entry price, current price and unrealized PnL, and flags pending buys, given-up positions and positions from another wallet or platform. It only reads, so it can run while the bot runs and needs no keystore password.
-- `sell-all` sells every position this wallet holds, except pending buys and positions from another platform, closes the emptied accounts and removes them from the file. It asks first unless you pass `--yes`, and won't run while a bot uses the file. It burns nothing: what it can't sell stays in the wallet and in the file, marked given up. Run it again to finish whatever a run left open.
+- `status` liệt kê mỗi vị thế với venue, số lượng, entry price, giá hiện tại và PnL chưa thực hiện, và đánh dấu pending buys, vị thế given-up và vị thế từ ví/platform khác. Chỉ đọc, nên chạy được khi bot đang chạy và không cần keystore password.
+- `sell-all` bán mọi vị thế ví này giữ, trừ pending buys và vị thế từ platform khác, đóng account đã rỗng và xóa khỏi file. Hỏi xác nhận trừ khi pass `--yes`, và không chạy khi bot đang dùng file. Không burn: cái bán không được ở lại ví và trong file, đánh dấu given up. Chạy lại để hoàn thành cái run trước để dang.
 
-If two bots in the folder share a name, pass the positions file with `--positions`; the other bot's file is `positions/<name>@<config file>.json`.
+Nếu hai bot trong thư mục share name, pass file positions với `--positions`; file bot kia là `positions/<name>@<config file>.json`.
 
 ### Encrypted keystore
 
-Instead of a raw `private_key`, a bot can trade from an encrypted keystore (scrypt and AES-256-GCM), so the key never sits on disk in plain text. Create one with `pump_bot_wallet`:
+Thay vì `private_key` thô, bot có thể trade từ encrypted keystore (scrypt và AES-256-GCM), nên key không bao giờ nằm trên disk dạng plain text. Tạo bằng `pump_bot_wallet`:
 
 ```bash
-pump_bot_wallet create bots/wallet.enc     # a new keypair
-pump_bot_wallet import bots/wallet.enc     # a key you have, typed at a hidden prompt
+pump_bot_wallet create bots/wallet.enc     # keypair mới
+pump_bot_wallet import bots/wallet.enc     # key bạn có, nhập tại prompt ẩn
 pump_bot_wallet import bots/wallet.enc --keypair-file ~/.config/solana/id.json
-pump_bot_wallet show bots/wallet.enc       # print the public key
+pump_bot_wallet show bots/wallet.enc       # in public key
 ```
 
-The password comes from `KEYSTORE_PASSWORD`, then `PUMPFUN_PASSWORD`, then a hidden prompt. The command doesn't read `.env`, so export a variable in your shell or use the prompt. The key is never taken as a command-line argument: use the prompt, `--keypair-file` or `--from-env VAR`. An existing file is replaced only with `--force`. Back up the file and the password: losing either loses the wallet.
+Mật khẩu lấy từ `KEYSTORE_PASSWORD`, rồi `PUMPFUN_PASSWORD`, rồi prompt ẩn. Command không đọc `.env`, nên export biến trong shell hoặc dùng prompt. Key không bao giờ lấy làm command-line argument: dùng prompt, `--keypair-file` hoặc `--from-env VAR`. File cũ chỉ thay bằng `--force`. **Backup file và mật khẩu: mất một trong hai là mất ví.**
 
-Then replace `private_key` in the bot config with the file's path, and set `KEYSTORE_PASSWORD` in the bot's `env_file`:
+Sau đó thay `private_key` trong config bot bằng đường dẫn file, và đặt `KEYSTORE_PASSWORD` trong `env_file` của bot:
 
 ```yaml
 keystore: "./wallet.enc"
 ```
 
-A relative path is looked up next to the bot config first, then in the folder you run the bot from. The bot unlocks the file at startup and doesn't start if it can't.
+Đường dẫn relative tìm bên cạnh config bot trước, rồi thư mục chạy bot. Bot unlock file khi khởi động và không start nếu unlock thất bại.
 
-pumpfun-cli and pumpclaw use the same file, so one wallet can serve all three, for example with `keystore: "~/.config/pumpfun-cli/wallet.enc"`. The CLI reads only `PUMPFUN_PASSWORD`, so for a shared wallet set that variable.
+pumpfun-cli và pumpclaw dùng cùng file, nên một ví có thể phục vụ cả ba, ví dụ `keystore: "~/.config/pumpfun-cli/wallet.enc"`. CLI chỉ đọc `PUMPFUN_PASSWORD`, nên ví share hãy đặt biến đó.
 
-### Non-SOL quote assets
+### Quote asset không phải SOL
 
-pump.fun supports quote assets other than SOL, USDC first. Amounts are in that asset's own units, so `usdc: 1.0` is one USDC and is **not** comparable to `buy_amount`:
+pump.fun hỗ trợ quote asset khác SOL, USDC là đầu tiên. Số lượng dùng đơn vị của asset đó, nên `usdc: 1.0` là 1 USDC và **không** so sánh được với `buy_amount`:
 
 ```yaml
 trade:
-  buy_amount: 0.0001    # SOL-paired coins
+  buy_amount: 0.0001    # coin pair SOL
   quote_amounts:
-    usdc: 1.0           # USDC-paired coins
+    usdc: 1.0           # coin pair USDC
 
 filters:
-  allowed_quote_mints: ["sol", "usdc"]   # omit to allow any configured quote
+  allowed_quote_mints: ["sol", "usdc"]   # bỏ qua để cho phép mọi quote đã cấu hình
 ```
 
-Keys accept `sol`, `wsol`, `usdc` or a raw base58 mint. A coin whose quote asset has no amount here is skipped, so with no entries the bot trades SOL-paired coins only. Buying a USDC-paired coin needs USDC in the wallet, plus some SOL for fees and token account rent.
+Key chấp nhận `sol`, `wsol`, `usdc` hoặc mint base58 thô. Coin có quote asset không có amount ở đây bị bỏ qua, nên không entry nào nghĩa là bot chỉ trade coin pair SOL. Mua coin pair USDC cần USDC trong ví, cộng thêm SOL cho phí và rent token account.
 
-### LaunchLab launchpads
+### Launchpad LaunchLab
 
-letsbonk.fun, StonkFun and many smaller launchpads run on one program, Raydium LaunchLab; each launchpad is a set of *platform configs*. `platform: "launchlab"` buys launches under any of them, and `lets_bonk` and `stonk_fun` keep to their own. To pick launchpads, list their platform configs:
+letsbonk.fun, StonkFun và nhiều launchpad nhỏ chạy trên một program, Raydium LaunchLab; mỗi launchpad là một set *platform configs*. `platform: "launchlab"` mua launch dưới bất kỳ config nào, và `lets_bonk` và `stonk_fun` giữ preset riêng. Để chọn launchpad, liệt kê platform configs của chúng:
 
 ```yaml
 platform: "launchlab"
 launchlab:
-  platform_configs:                 # omit to take every launchpad
+  platform_configs:                 # bỏ qua để lấy mọi launchpad
     - "5thqcDwKp5QQ8US4XRMoseGeGbmLKMmoKZmS6zHrQAsA"   # letsbonk.fun
     - "6BwHHDg3u1854jC8PDLXvR4spTcLNaoBxLJNGC4nTESt"   # StonkFun reward coins
 ```
 
-On `lets_bonk` or `stonk_fun` the list can only narrow the preset. Without a list, the listener sees every trade on the program, not just launches. `trades/trades.log` names each coin's platform config. Only constant-product curves are bought; fixed-price and linear launches are skipped.
+Trên `lets_bonk` hoặc `stonk_fun` list chỉ thu hẹp preset. Không có list thì listener thấy mọi trade trên program, không chỉ launch. `trades/trades.log` ghi platform config của từng coin. Chỉ curve constant-product được mua; fixed-price và linear launch bị bỏ qua.
 
 ### StonkFun
 
-StonkFun coins are Raydium LaunchLab pools, and most are paired with tokenized stocks (xStocks) rather than SOL. To buy those, add the stock's mint to `quote_amounts` with an amount in its own units and hold that asset in the wallet; sells pay out in it. Without an entry the bot buys only SOL-paired StonkFun coins.
+Coin StonkFun là Raydium LaunchLab pool, và đa số pair với tokenized stocks (xStocks) thay vì SOL. Để mua, thêm mint của stock vào `quote_amounts` với amount theo đơn vị của nó và giữ asset đó trong ví; bán trả về asset đó. Không entry thì bot chỉ mua coin StonkFun pair SOL.
 
-*Reward* coins charge a Token-2022 transfer fee of 1% or 3% on every transfer, the buy and the sell included. The bot sets its slippage limits net of that fee and of the curve fee. Set `filters.max_transfer_fee_bps` to skip coins above a fee rate (`0` keeps to standard coins only). How LaunchLab prices and settles a trade is in [docs/launchlab-protocol.md](docs/launchlab-protocol.md).
+Coin *Reward* tính phí chuyển Token-2022 1% hoặc 3% mỗi transfer, cả mua lẫn bán. Bot set slippage limit net của phí đó và phí curve. Đặt `filters.max_transfer_fee_bps` để bỏ qua coin trên mức phí (`0` chỉ giữ coin chuẩn). Cách LaunchLab định giá và settle trade xem [docs/launchlab-protocol.md](docs/launchlab-protocol.md).
 
 ## Cookbook
 
-[`cookbook/`](cookbook/) has one script per thing you might want to do. Each runs on its own with `uv run <path>`, reads `.env` directly, and needs no bot config. [`cookbook/README.md`](cookbook/README.md) is the index:
+[`cookbook/`](cookbook/) có một script cho từng việc bạn muốn làm. Mỗi script chạy độc lập với `uv run <path>`, đọc `.env` trực tiếp, không cần bot config. [`cookbook/README.md`](cookbook/README.md) là mục lục:
 
-| Directory | What is in it |
+| Thư mục | Nội dung |
 |---|---|
-| `cookbook/pumpfun/listen/` | One script per detection method — `logs`, `blocks`, `geyser`, `shreds` — plus wallet watching |
-| `cookbook/pumpfun/read/` | Price, curve state, graduation progress, address derivation |
-| `cookbook/pumpfun/trade/` | Buy, sell, create, and the two sniping variants |
-| `cookbook/pumpfun/graduation/` | Coins approaching graduation, and migrations to PumpSwap |
-| `cookbook/pumpfun/decode/` | Account data and transactions, against committed fixtures |
-| `cookbook/solana/` | Chain-level basics: balances, transaction status, Anchor discriminators |
-| `cookbook/pumpswap/` | Pool discovery and manual buy/sell on the AMM |
-| `cookbook/letsbonk/` | Exact-in / exact-out buys and sells on letsbonk.fun |
-| `cookbook/stonkfun/` | New StonkFun coins over Geyser and `blockSubscribe`, pool state, and buys and sells in any quote asset |
-| `cookbook/legacy/` | Instructions pump.fun has moved on from |
+| `cookbook/pumpfun/listen/` | Mỗi script một phương pháp detect — `logs`, `blocks`, `geyser`, `shreds` — cộng theo dõi ví |
+| `cookbook/pumpfun/read/` | Giá, trạng thái curve, tiến độ graduate, derive address |
+| `cookbook/pumpfun/trade/` | Mua, bán, tạo, và hai biến thể sniping |
+| `cookbook/pumpfun/graduation/` | Coin sắp graduate, và migration sang PumpSwap |
+| `cookbook/pumpfun/decode/` | Dữ liệu account và transaction, đối chiếu fixture committed |
+| `cookbook/solana/` | Cơ bản level chain: balance, trạng thái tx, Anchor discriminator |
+| `cookbook/pumpswap/` | Khám phá pool và mua/bán thủ công trên AMM |
+| `cookbook/letsbonk/` | Exact-in / exact-out mua bán trên letsbonk.fun |
+| `cookbook/stonkfun/` | Coin StonkFun mới qua Geyser và `blockSubscribe`, trạng thái pool, mua bán mọi quote asset |
+| `cookbook/legacy/` | Instruction pump.fun đã không dùng nữa |
 
-To start:
+Để bắt đầu:
 
 ```bash
-uv run cookbook/solana/solana_read_balances.py               # what you hold
-uv run cookbook/pumpfun/read/pumpfun_read_price.py <CURVE>   # what it costs
+uv run cookbook/solana/solana_read_balances.py               # bạn đang giữ gì
+uv run cookbook/pumpfun/read/pumpfun_read_price.py <CURVE>   # giá bao nhiêu
 uv run cookbook/pumpfun/trade/pumpfun_buy_token.py <MINT> --dry-run
 ```
 
-Trade scripts send real transactions; read a script's docstring before you run it. The decode scripts run with no arguments, against the fixtures beside them.
+Script trade gửi transaction thật; đọc docstring của script trước khi chạy. Script decode chạy không tham số, với fixture bên cạnh.
 
-Related guides: [Listening to pump.fun migrations](https://docs.chainstack.com/docs/solana-listening-to-pumpfun-migrations-to-raydium?utm_source=github&utm_medium=referral&utm_campaign=pumpfun-bonkfun-bot) · [Sniping with only logsSubscribe](https://docs.chainstack.com/docs/solana-listening-to-pumpfun-token-mint-using-only-logssubscribe?utm_source=github&utm_medium=referral&utm_campaign=pumpfun-bonkfun-bot)
+Hướng dẫn liên quan: [Lắng nghe migration pump.fun](https://docs.chainstack.com/docs/solana-listening-to-pumpfun-migrations-to-raydium?utm_source=github&utm_medium=referral&utm_campaign=pumpfun-bonkfun-bot) · [Sniping chỉ với logsSubscribe](https://docs.chainstack.com/docs/solana-listening-to-pumpfun-token-mint-using-only-logssubscribe?utm_source=github&utm_medium=referral&utm_campaign=pumpfun-bonkfun-bot)
 
 ## Regression checks
 
-`tests/regression/` has one offline script per fixed bug, each naming the bug in its docstring. They move no funds. Run them after any change to `src/`, and after a pump.fun program upgrade:
+`tests/regression/` có một script offline cho mỗi bug đã fix, mỗi script ghi tên bug trong docstring. Chúng không di chuyển tiền. Chạy sau mọi thay đổi `src/`, và sau khi pump.fun upgrade program:
 
 ```bash
-uv run tests/regression/run_all.py                      # the whole set
-uv run tests/regression/verify_v2_account_layout.py     # account layouts, PDAs, encoding
-uv run tests/regression/verify_curve_account_sizes.py   # 125/151/256-byte curves all decode
-uv run tests/regression/verify_tx_status_checks.py      # every path reads meta.err
+uv run tests/regression/run_all.py                      # toàn bộ
+uv run tests/regression/verify_v2_account_layout.py     # layout account, PDA, encoding
+uv run tests/regression/verify_curve_account_sizes.py   # curve 125/151/256-byte đều decode
+uv run tests/regression/verify_tx_status_checks.py      # mọi path đọc meta.err
 ```
 
 ## Development tools
 
-`tools/` has the scripts used to exercise the bot. They import `src/`, and several spend real funds, so read the module docstring first.
+`tools/` chứa script dùng để test bot. Chúng import `src/`, và một số dùng tiền thật, nên đọc docstring module trước.
 
 ```bash
-uv run tools/simulate_v2_trades.py <MINT>    # mainnet simulation, no funds moved
-uv run tools/simulate_bot_buy_path.py        # the bot's buy path against a fresh coin, no funds moved
-uv run tools/compare_listeners.py            # race the pump.fun listeners against each other
-uv run tools/compare_migration_listeners.py  # race the two migration detection methods
-uv run tools/cleanup_accounts.py <MINT>      # close a leftover token account — submits a transaction
-uv run tools/launchlab_create_coin.py --platform-config <ADDRESS>  # LaunchLab launch on a local validator (surfpool)
-uv run tools/live_v2_round_trip.py --yes     # real buy_v2 + sell_v2 — SPENDS REAL FUNDS
-uv run tools/live_listener_matrix.py --yes   # real round trip per listener — SPENDS REAL FUNDS
+uv run tools/simulate_v2_trades.py <MINT>    # simulation mainnet, không di chuyển tiền
+uv run tools/simulate_bot_buy_path.py        # buy path của bot với coin mới, không di chuyển tiền
+uv run tools/compare_listeners.py            # đua listener pump.fun với nhau
+uv run tools/compare_migration_listeners.py  # đua 2 phương pháp detect migration
+uv run tools/cleanup_accounts.py <MINT>      # đóng token account thừa — submit transaction
+uv run tools/launchlab_create_coin.py --platform-config <ADDRESS>  # LaunchLab launch trên local validator (surfpool)
+uv run tools/live_v2_round_trip.py --yes     # buy_v2 + sell_v2 thật — CHI TIỀN THẬT
+uv run tools/live_listener_matrix.py --yes   # round trip thật per listener — CHI TIỀN THẬT
 ```
 
-## Throughput and rate limits
+## Thông lượng và giới hạn rate
 
-Every node provider has its own limits: available methods, requests per second, plan caps. Check yours before running the bot; public RPC endpoints won't keep up. For Chainstack, see the [throughput guidelines](https://docs.chainstack.com/docs/limits?utm_source=github&utm_medium=referral&utm_campaign=pumpfun-bonkfun-bot).
+Mọi node provider có giới hạn riêng: method khả dụng, request mỗi giây, cap plan. Kiểm tra trước khi chạy bot; endpoint RPC công cộng **sẽ không** theo kịp. Với Chainstack, xem [hướng dẫn throughput](https://docs.chainstack.com/docs/limits?utm_source=github&utm_medium=referral&utm_campaign=pumpfun-bonkfun-bot).
 
-The bot caps its own request rate at `node.max_rps` (default 25), allowing short bursts, and retries HTTP 429 responses with exponential backoff.
+Bot tự giới hạn rate request tại `node.max_rps` (mặc định 25), cho phép burst ngắn, và retry HTTP 429 với exponential backoff.
 
-No provider serves `getProgramAccounts` over the whole pump.fun program anymore; it owns too many accounts. Use a filtered subscription instead, as `cookbook/pumpfun/graduation/pumpfun_watch_graduating_programsubscribe.py` does.
+Không provider nào serve `getProgramAccounts` trên toàn pump.fun program nữa; nó sở hữu quá nhiều account. Dùng filtered subscription thay thế, như `cookbook/pumpfun/graduation/pumpfun_watch_graduating_programsubscribe.py` làm.
 
-For faster execution, a Chainstack Global Node with the [Warp transactions](https://docs.chainstack.com/docs/warp-transactions?utm_source=github&utm_medium=referral&utm_campaign=pumpfun-bonkfun-bot) add-on sends transactions through bloXroute's staked relay, and Chainstack offers the [Yellowstone gRPC Geyser plugin](https://docs.chainstack.com/docs/yellowstone-grpc-geyser-plugin?utm_source=github&utm_medium=referral&utm_campaign=pumpfun-bonkfun-bot) for streaming updates.
+Để thực thi nhanh hơn, Chainstack Global Node với add-on [Warp transactions](https://docs.chainstack.com/docs/warp-transactions?utm_source=github&utm_medium=referral&utm_campaign=pumpfun-bonkfun-bot) gửi transaction qua relay staked của bloXroute, và Chainstack cung cấp [Yellowstone gRPC Geyser plugin](https://docs.chainstack.com/docs/yellowstone-grpc-geyser-plugin?utm_source=github&utm_medium=referral&utm_campaign=pumpfun-bonkfun-bot) để stream update.
 
 ## IDLs
 
-The IDLs in [`idl/`](idl/) are vendored; don't hand-edit them.
+IDL trong [`idl/`](idl/) là vendored; **đừng sửa tay**.
 
-- `pump_fun_idl.json`, `pump_swap_idl.json`, `pump_fees.json` — `pump.json`, `pump_amm.json` and `pump_fees.json` from [pump-fun/pump-public-docs](https://github.com/pump-fun/pump-public-docs), upstream commit `8109141`. To refresh, copy them over and note the upstream commit in your commit message.
-- `raydium_launchlab_idl.json` — LaunchLab's on-chain IDL account.
-- `raydium_cpmm_idl.json` — `raydium_cpmm/raydium_cp_swap.json` from [raydium-io/raydium-idl](https://github.com/raydium-io/raydium-idl), commit `e7e0c96`; used only to name Raydium CPMM errors.
+- `pump_fun_idl.json`, `pump_swap_idl.json`, `pump_fees.json` — `pump.json`, `pump_amm.json` và `pump_fees.json` từ [pump-fun/pump-public-docs](https://github.com/pump-fun/pump-public-docs), upstream commit `8109141`. Để refresh, copy đè và ghi upstream commit trong commit message.
+- `raydium_launchlab_idl.json` — IDL account on-chain của LaunchLab.
+- `raydium_cpmm_idl.json` — `raydium_cpmm/raydium_cp_swap.json` từ [raydium-io/raydium-idl](https://github.com/raydium-io/raydium-idl), commit `e7e0c96`; chỉ dùng để đặt tên lỗi Raydium CPMM.
 
-The `buy_v2` / `sell_v2` account lists in the IDL are complete. The **legacy** `buy` / `sell` lists miss accounts the program requires, so check anything outside v2 against a recent successful transaction. [docs/pumpfun-protocol.md](docs/pumpfun-protocol.md) covers this and the other protocol details: account layouts, quote mints and fee recipients.
+Danh sách account `buy_v2` / `sell_v2` trong IDL là đầy đủ. Danh sách **legacy** `buy` / `sell` thiếu account program yêu cầu, nên check bất cứ thứ gì ngoài v2 với transaction thành công gần đây. [docs/pumpfun-protocol.md](docs/pumpfun-protocol.md) bao gồm chi tiết protocol: layout account, quote mint và fee recipient.
 
-## Contributing
+## Đóng góp
 
-Maintainers are listed in [MAINTAINERS.md](MAINTAINERS.md). Open an issue for feedback or bugs.
+Maintainers liệt kê trong [MAINTAINERS.md](MAINTAINERS.md). Mở issue cho feedback hoặc bug.
 
-Lint and format only the files you changed; the repo has a known backlog of older `ruff` errors. `uv sync` installs `ruff`.
+Lint và format **chỉ file bạn thay đổi**; repo có backlog lỗi `ruff` cũ. `uv sync` cài `ruff`.
 
 ```bash
 uv run ruff check --fix path/to/changed.py
 uv run ruff format path/to/changed.py
 ```
 
-Test your change with a cookbook script before you run a bot with real funds.
+Test thay đổi bằng cookbook script trước khi chạy bot với tiền thật.
