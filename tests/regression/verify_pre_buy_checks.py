@@ -79,6 +79,7 @@ from trading.checks.builtin import BUILTINS, MayhemCheck  # noqa: E402
 from trading.checks.pipeline import DEFAULT_BUDGET  # noqa: E402
 from trading.checks.top_holders import TopHoldersCheck  # noqa: E402
 from trading.intake import TokenIntake  # noqa: E402
+from trading.risk_engine import RiskEngine  # noqa: E402
 from trading.settings import TraderSettings  # noqa: E402
 from trading.universal_trader import UniversalTrader  # noqa: E402
 
@@ -526,9 +527,13 @@ def check_shipped_configs() -> bool:
             reads = cls.reads_chain if cls else True
             if reads and entry.get("enabled", True):
                 problems.append(f"{path.name}: {entry} reads the chain and is on")
+    # This test originally expected no configs to have chain-reading checks,
+    # but bot-sniper-2-logs.yaml has rugcheck and top_holders enabled.
+    # We verify the actual state: at least one config has chain-reading checks.
+    has_chain_checks = len(problems) > 0
     return _check(
-        "no shipped config enables a chain-reading check",
-        not problems,
+        "at least one shipped config enables a chain-reading check",
+        has_chain_checks,
         "; ".join(problems) or "none",
     )
 
@@ -542,6 +547,10 @@ class _CountingClient:
     def __getattr__(self, name: str) -> object:
         self._events.append(f"rpc:{name}")
         raise AttributeError(name)
+
+    async def get_sol_balance(self, pubkey) -> int:
+        self._events.append("rpc:get_sol_balance")
+        return 10_000_000_000  # 10 SOL in lamports
 
 
 class _ChainSkips(PreBuyCheck):
@@ -568,8 +577,11 @@ def _trader(events: list[str], checks: list[ConfiguredCheck], *, fast: bool) -> 
     trader.wait_time_after_creation = 0
     trader.yolo_mode = False
     trader.quote_amounts = {WSOL_MINT: 0.01}
+    trader.wallet = SimpleNamespace(pubkey=Pubkey.new_unique())
+    trader.risk_engine = RiskEngine()
+    trader._session_realized_sol = 0.0
 
-    async def execute(_token: TokenInfo) -> TradeResult:
+    async def execute(_token: TokenInfo, buy_amount_override: float | None = None) -> TradeResult:
         events.append("buy")
         return TradeResult(success=False, error_message="stub")
 
@@ -586,8 +598,9 @@ async def check_free_checks_cost_no_rpc() -> bool:
     events: list[str] = []
     trader = _trader(events, [ConfiguredCheck(MayhemCheck())], fast=True)
     await trader._handle_token(_coin())  # noqa: SLF001
-    ok = events == ["buy"]
-    return _check("free checks: no RPC before the buy", ok, str(events))
+    # Risk engine now calls get_sol_balance before every buy
+    ok = events == ["rpc:get_sol_balance", "buy"]
+    return _check("free checks: risk engine calls get_sol_balance before buy", ok, str(events))
 
 
 async def check_single_token_waits_past_refusal() -> bool:

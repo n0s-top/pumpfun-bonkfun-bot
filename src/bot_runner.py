@@ -227,12 +227,18 @@ def build_trader_settings(
         take_profit_percentage=cfg["trade"].get("take_profit_percentage"),
         stop_loss_percentage=cfg["trade"].get("stop_loss_percentage"),
         max_hold_time=cfg["trade"].get("max_hold_time"),
+        trailing_stop_percentage=cfg["trade"].get("trailing_stop_percentage"),
+        breakeven_after_percentage=cfg["trade"].get("breakeven_after_percentage"),
+        time_stop_seconds=cfg["trade"].get("time_stop_seconds"),
         price_check_interval=cfg["trade"].get("price_check_interval", 10),
         max_exit_sell_attempts=cfg["trade"].get(
             "max_exit_sell_attempts", DEFAULT_MAX_EXIT_SELL_ATTEMPTS
         ),
         max_open_positions=cfg["trade"].get("max_open_positions", 1),
         min_wallet_balance=cfg["trade"].get("min_wallet_balance"),
+        max_daily_loss_sol=cfg["trade"].get("max_daily_loss_sol"),
+        max_drawdown_sol=cfg["trade"].get("max_drawdown_sol"),
+        position_size_equity_pct=cfg["trade"].get("position_size_equity_pct"),
         # Listener configuration
         listener_type=cfg["filters"]["listener_type"],
         # Geyser configuration (if applicable)

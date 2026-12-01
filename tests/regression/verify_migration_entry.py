@@ -129,6 +129,9 @@ class _FixtureClient:
     ) -> list:
         return [self.accounts.get(a) for a in addresses]
 
+    async def get_sol_balance(self, _pubkey: object) -> int:
+        return 10**9
+
 
 def _pool_ready(coin: dict, **changes: object) -> PoolReady:
     p = coin["pool_ready"]
@@ -749,7 +752,7 @@ def check_f_continuous_and_trader() -> bool:  # noqa: C901, PLR0915
     # The regular path saves each coin under trades/; not from a verifier.
     universal_trader.trade_log.save_token_info = lambda _token_info: None
 
-    async def buy(token_info: TokenInfo) -> TradeResult:
+    async def buy(token_info: TokenInfo, **_kwargs: object) -> TradeResult:
         bought.append(token_info)
         return TradeResult(success=False, error_message="offline")
 

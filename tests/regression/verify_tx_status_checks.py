@@ -150,7 +150,7 @@ async def check_examples_call_a_status_check() -> None:
     for path in sorted(p for d in scan_dirs for p in d.rglob("*.py")):
         if path.name in exempt or "__pycache__" in path.parts:
             continue
-        source = path.read_text()
+        source = path.read_text(encoding="utf-8")
         if "confirm_transaction" not in source:
             continue
         if not (
@@ -241,7 +241,7 @@ async def check_endpoint_logging_hides_userinfo() -> None:
     for path in sorted((PROJECT_ROOT / "cookbook").rglob("*.py")):
         if "__pycache__" in path.parts:
             continue
-        for n, line in enumerate(path.read_text().splitlines(), 1):
+        for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
             if "urlsplit" in line and ".netloc" in line:
                 offenders.append(f"{path.relative_to(PROJECT_ROOT)}:{n}")
     assert not offenders, "urlsplit(...).netloc leaks userinfo at: " + ", ".join(
@@ -267,7 +267,7 @@ async def check_bot_reads_the_confirmation_result() -> None:
         # which signals failure by raising rather than by returning False.
         if path.name == "client.py" and path.parent.name == "core":
             continue
-        for node in ast.walk(ast.parse(path.read_text())):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if not isinstance(node, ast.Expr):
                 continue
             call = node.value.value if isinstance(node.value, ast.Await) else node.value

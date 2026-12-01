@@ -180,7 +180,7 @@ def check_file_logging_installs_redaction() -> bool:
     A line printed to the terminal is gone when the scrollback is; a line in
     `logs/` is not, and `logs/` is what gets attached to a bug report.
     """
-    source = (PROJECT_ROOT / "src" / "utils" / "logger.py").read_text()
+    source = (PROJECT_ROOT / "src" / "utils" / "logger.py").read_text(encoding="utf-8")
     body = source.split("def setup_file_logging")[1]
     if "install_secret_redaction()" not in body.split("root_logger.addHandler")[0]:
         print("     setup_file_logging attaches a handler before redacting")
@@ -193,7 +193,7 @@ def check_every_basic_config_installs_redaction() -> bool:
     offenders = []
     for root in ("src", "tools"):
         for path in sorted((PROJECT_ROOT / root).rglob("*.py")):
-            source = path.read_text()
+            source = path.read_text(encoding="utf-8")
             if "logging.basicConfig" not in source:
                 continue
             if "install_secret_redaction" not in source:
@@ -232,7 +232,7 @@ def check_no_script_prints_an_endpoint() -> bool:
     offenders = []
     for root in SCAN_ROOTS:
         for path in sorted((PROJECT_ROOT / root).rglob("*.py")):
-            tree = ast.parse(path.read_text(), filename=str(path))
+            tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
             for node in ast.walk(tree):
                 if not isinstance(node, ast.Call) or not _is_output_call(node):
                     continue

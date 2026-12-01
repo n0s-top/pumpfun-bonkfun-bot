@@ -72,7 +72,7 @@ from trading.settings import TraderSettings  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 FIXTURE = json.loads(
-    (HERE / "raw_migrated_coins_from_getmultipleaccounts.json").read_text()
+    (HERE / "raw_migrated_coins_from_getmultipleaccounts.json").read_text(encoding="utf-8")
 )["coins"]
 _endpoints = count()
 
@@ -434,7 +434,7 @@ def check_e_token_age_clock() -> bool:  # noqa: C901
 
     # The comment on the key, inline or in the lines just above it.
     for config in sorted((PROJECT_ROOT / "bots").glob("*.yaml")):
-        lines = config.read_text().splitlines()
+        lines = config.read_text(encoding="utf-8").splitlines()
         for i, text in enumerate(lines):
             if not text.strip().startswith("max_token_age:"):
                 continue
@@ -448,7 +448,7 @@ def check_e_token_age_clock() -> bool:  # noqa: C901
                 r"[Cc]hecked once.*detected.*not its age on\s+chain", comment
             ):
                 problems.append(f"{config.name}: max_token_age comment: {comment!r}")
-    readme = " ".join((PROJECT_ROOT / "README.md").read_text().split())
+    readme = " ".join((PROJECT_ROOT / "README.md").read_text(encoding="utf-8").split())
     for where, pattern in (
         ("filters entry", r"`max_token_age` \(checked once, [^)]*detected"),
         ("migration section", r"`max_token_age` is checked once, .{0,200}detected"),

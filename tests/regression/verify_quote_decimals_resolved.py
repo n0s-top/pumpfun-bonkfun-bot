@@ -156,7 +156,7 @@ def check_scripts_resolve_before_pricing() -> None:
     """
     offenders = []
     for path in sorted(COOKBOOK.rglob("*.py")):
-        source = path.read_text()
+        source = path.read_text(encoding="utf-8")
         # Only scripts that share the helper module's cache are in scope here.
         # Scripts carrying their own arithmetic are covered by
         # check_no_assumed_quote_decimals instead.
@@ -210,7 +210,7 @@ def check_no_assumed_quote_decimals() -> None:
     for path in trees:
         if "generated" in path.parts:
             continue
-        for node in ast.walk(ast.parse(path.read_text())):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if (
                 not isinstance(node, ast.Call)
                 or len(node.args) != _GET_WITH_DEFAULT_ARGC
@@ -285,7 +285,7 @@ def check_buy_resolves_amount_before_sizing() -> None:
     buy, so gating it on a configured buy amount would strand that position
     whenever a config changed between the two.
     """
-    source = (SRC / "trading" / "platform_aware.py").read_text()
+    source = (SRC / "trading" / "platform_aware.py").read_text(encoding="utf-8")
     tree = ast.parse(source)
 
     buyer = next(

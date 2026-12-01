@@ -13,6 +13,7 @@ Pass script names to run a subset. The `--live` modes some verifiers offer are
 not exercised here; run those individually.
 """
 
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -45,8 +46,9 @@ def run(script: Path) -> bool:
         True if the verifier exited zero.
     """
     print(f"\n{'=' * 70}\n{script.name}\n{'=' * 70}")
+    env = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
     result = subprocess.run(  # noqa: S603
-        [sys.executable, str(script)], cwd=PROJECT_ROOT, check=False
+        [sys.executable, str(script)], cwd=PROJECT_ROOT, check=False, env=env
     )
     return result.returncode == 0
 

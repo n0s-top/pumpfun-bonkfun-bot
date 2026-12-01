@@ -153,7 +153,7 @@ def check_no_site_matches_the_marker_as_a_substring() -> bool:
         path = PROJECT_ROOT / relative
         hits = [
             f"{n}: {line.strip()}"
-            for n, line in enumerate(path.read_text().splitlines(), 1)
+            for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
             if SUBSTRING_GATE.search(line)
         ]
         ok &= _check(str(relative), not hits, "clean" if not hits else "; ".join(hits))

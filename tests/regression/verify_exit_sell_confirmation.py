@@ -307,6 +307,7 @@ def _make_trader(seller: StubSeller, client: StubClient) -> PositionManager:
     trader.wallet = SimpleNamespace(
         get_associated_token_address=lambda _mint, _program: Pubkey.new_unique()
     )
+    trader._on_realized_pnl = None
     trade_log.log_trade = lambda *_a, **_kw: None
     return trader
 

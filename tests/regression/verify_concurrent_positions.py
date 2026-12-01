@@ -62,6 +62,9 @@ class _Client:
     async def get_health(self) -> str:
         return "ok"
 
+    async def get_sol_balance(self, pubkey) -> int:
+        return 10_000_000_000  # 10 SOL in lamports
+
     async def close(self) -> None:
         return None
 
@@ -102,7 +105,7 @@ class _Run:
             self.trader.positions.manage = self._manage
         self.trader._cleanup_resources = self._cleanup  # noqa: SLF001
 
-    async def _buy(self, token_info: TokenInfo) -> TradeResult:
+    async def _buy(self, token_info: TokenInfo, buy_amount_override: float | None = None) -> TradeResult:
         self.events.append(f"buy {token_info.symbol}")
         return TradeResult(
             success=True, price=1.0, amount=1.0, amount_raw=1, tx_signature="sig"

@@ -54,6 +54,7 @@ from trading.platform_aware import PlatformAwareBuyer, PlatformAwareSeller
 from trading.pnl import lamports_to_sol
 from trading.position_manager import PositionManager
 from trading.position_store import PositionStore
+from trading.risk_engine import RiskEngine
 from trading.settings import TraderSettings, entry_error
 from utils.logger import get_logger
 
@@ -295,6 +296,7 @@ class UniversalTrader:
                 if settings.positions_file
                 else None
             ),
+            on_realized_pnl=self._on_realized_pnl,
         )
         # A buy sent is on disk before it confirms, so a shutdown or crash
         # while it is in flight does not lose the coin.
@@ -305,6 +307,13 @@ class UniversalTrader:
         self.wait_time_before_new_token = settings.wait_time_before_new_token
         self.yolo_mode = settings.yolo_mode
         self.min_wallet_balance = settings.min_wallet_balance
+        # Hedge-fund risk engine: kill switches + equity-capped sizing.
+        self.risk_engine = RiskEngine(
+            max_daily_loss_sol=settings.max_daily_loss_sol,
+            max_drawdown_sol=settings.max_drawdown_sol,
+            position_size_equity_pct=settings.position_size_equity_pct,
+        )
+        self._session_realized_sol = 0.0
 
         # State tracking
         self.traded_mints: set[Pubkey] = set()
@@ -706,14 +715,30 @@ class UniversalTrader:
                     logger.info(f"Skipping {token_info.symbol} - {skip_reason}")
                     return False
 
-            # The buyer names the venue once it has read whether the curve
-            # has graduated.
+            # Hedge-fund risk gate: skip the buy if a daily-loss or drawdown
+            # kill-switch tripped, and cap the spend to equity% if configured.
+            equity_lamports = await self.solana_client.get_sol_balance(
+                self.wallet.pubkey
+            )
+            equity_sol = lamports_to_sol(equity_lamports)
+            block = self.risk_engine.block_reason(
+                self._session_realized_sol, equity_sol
+            )
+            if block is not None:
+                logger.info(f"Skipping {token_info.symbol} - {block}")
+                return False
+            base_amount = self.quote_amounts.get(token_quote_mint, 0.0)
+            buy_amount = self.risk_engine.size_cap_sol(
+                equity_sol, base_amount
+            )
             logger.info(
-                f"Buying {self.quote_amounts[token_quote_mint]:.6f} of quote "
+                f"Buying {buy_amount:.6f} of quote "
                 f"{token_quote_mint} worth of {token_info.symbol} "
                 f"({token_info.mint})..."
             )
-            buy_result: TradeResult = await self.buyer.execute(token_info)
+            buy_result: TradeResult = await self.buyer.execute(
+                token_info, buy_amount_override=buy_amount
+            )
             self._check_balance()
 
             if buy_result.success:
@@ -763,6 +788,11 @@ class UniversalTrader:
             self.traded_token_programs[str(token_info.mint)] = (
                 token_info.token_program_id
             )
+
+    def _on_realized_pnl(self, pnl_sol: float) -> None:
+        """Feed a closed position's realized SOL PnL to the risk engine."""
+        self._session_realized_sol += pnl_sol
+        self.risk_engine.add_realized(pnl_sol)
 
     async def _handle_failed_buy(
         self, token_info: TokenInfo, buy_result: TradeResult

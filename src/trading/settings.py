@@ -75,6 +75,9 @@ class TraderSettings:
     take_profit_percentage: float | None = None
     stop_loss_percentage: float | None = None
     max_hold_time: int | None = None
+    trailing_stop_percentage: float | None = None
+    breakeven_after_percentage: float | None = None
+    time_stop_seconds: int | None = None
     price_check_interval: int = 10
     max_exit_sell_attempts: int = DEFAULT_MAX_EXIT_SELL_ATTEMPTS
     # Positions whose exit runs at once; the bot takes no new coin while this
@@ -83,6 +86,12 @@ class TraderSettings:
     # SOL the wallet must hold for the bot to buy; below it, open positions
     # still run to their exit. None: no floor.
     min_wallet_balance: float | None = None
+    # Stop opening new buys once realized session loss hits this (SOL). None: off.
+    max_daily_loss_sol: float | None = None
+    # Stop opening new buys once equity falls this far from its session peak (SOL).
+    max_drawdown_sol: float | None = None
+    # Cap each buy to this fraction of wallet SOL equity (1.0 = all equity). None: off.
+    position_size_equity_pct: float | None = None
 
     enable_dynamic_priority_fee: bool = False
     enable_fixed_priority_fee: bool = True

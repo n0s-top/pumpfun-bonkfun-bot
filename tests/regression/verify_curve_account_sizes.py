@@ -53,7 +53,7 @@ def _synthetic_curve(length: int) -> bytes:
     if length < CURVE_LEN_CREATED:
         raise ValueError(f"unexpected curve length: {length}")  # noqa: TRY003
 
-    idl = json.loads((PROJECT_ROOT / "idl" / "pump_fun_idl.json").read_text())
+    idl = json.loads((PROJECT_ROOT / "idl" / "pump_fun_idl.json").read_text(encoding="utf-8"))
     disc = next(
         bytes(a["discriminator"])
         for a in idl["accounts"]
@@ -150,7 +150,7 @@ def check_no_datasize_filter() -> bool:
         "cookbook/pumpfun/graduation/pumpfun_watch_graduating_geyser.py": (".datasize ="),
     }
     for rel, needle in needles.items():
-        text = Path(rel).read_text()
+        text = Path(rel).read_text(encoding="utf-8")
         if needle in text:
             print(f"  FAIL {rel} still constructs a dataSize filter")
             ok = False

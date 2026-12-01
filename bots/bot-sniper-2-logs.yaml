@@ -7,7 +7,7 @@ rpc_endpoint: "${SOLANA_NODE_RPC_ENDPOINT}"
 wss_endpoint: "${SOLANA_NODE_WSS_ENDPOINT}"
 private_key: "${SOLANA_PRIVATE_KEY}"
 
-enabled: false # You can turn off the bot w/o removing its config
+enabled: true # You can turn off the bot w/o removing its config
 separate_process: true
 
 # Options: "pump_fun" (default), "launchlab", "lets_bonk", "stonk_fun"
@@ -26,11 +26,18 @@ trade:
   sell_slippage: 0.3
 
   # Exit strategy configuration
-  exit_strategy: "time_based" # Options: "time_based", "tp_sl", "manual"
-  take_profit_percentage: 0.4 # Take profit at 40% gain (0.4 = 40%)
-  stop_loss_percentage: 0.4 # Stop loss at 40% loss (0.4 = 40%)
-  max_hold_time: 15 # Maximum hold time in seconds for TP/SL strategy, for time_based - see wait_after_buy
+  exit_strategy: "tp_sl" # Options: "time_based", "tp_sl", "manual"
+  take_profit_percentage: 0.3 # Take profit at 30% gain
+  stop_loss_percentage: 0.3 # Stop loss at 30% loss
+  max_hold_time: 120 # Maximum hold time in seconds
+  trailing_stop_percentage: 0.2 # Trail 20% from peak price
+  breakeven_after_percentage: 0.1 # Move stop to breakeven after +10% gain
+  time_stop_seconds: 60 # Exit after 60s even if no TP/SL hit
   price_check_interval: 2 # Check price every 2 seconds
+  # Hedge-fund risk engine (SOL amounts; None disables each control)
+  max_daily_loss_sol: 0.5 # Stop opening buys after 0.5 SOL realized loss
+  max_drawdown_sol: 1.0 # Stop opening buys after 1.0 SOL from session peak
+  position_size_equity_pct: 0.1 # Cap each buy at 10% of wallet SOL equity
   # A tp/sl exit sell can revert when the price moves under it. The bot re-reads
   # the price and retries; after this many attempts it gives up and leaves the
   # position open, tokens still held.
@@ -82,11 +89,18 @@ filters:
   bro_address: null # Only coins launched by this wallet (the create's signer; with entry: migration, the creator its curve records)
   # Checks a coin must pass before the buy, after the filters above; see
   # docs/pre-buy-checks.md to write your own.
-  #checks:
-  #  - name: mayhem # skip pump.fun mayhem-mode coins; reads nothing
-  #  - name: top_holders # reads the chain; best for entry: migration
-  #    max_share: 0.3
-  #    required: false
+  checks:
+    - name: rugcheck
+      required: true
+      budget: 2.0
+      max_score_normalised: 40
+      max_raw_score: 1000
+      require_mint_authority_renounced: true
+      require_freeze_authority_renounced: true
+      max_danger_risks: 0
+    - name: top_holders
+      max_share: 0.35
+      required: false
   listener_type: "logs" # Method for detecting new tokens: "logs" (pump_fun only), "blocks", "geyser" or "shreds"
   # Checked once, when the bot takes the coin up: seconds since it detected the
   # coin (its launch, or its migration with entry: migration), not its age on
@@ -94,13 +108,13 @@ filters:
   max_token_age: 0.001
   age_from: "detection" # "chain": count max_token_age for a launch from the slot its create landed in
   marry_mode: false # Only buy tokens, skip selling
-  yolo_mode: false # Continuously trade tokens
+  yolo_mode: true # Continuously trade tokens
 
 # Retry and timeout settings
 retries:
   max_attempts: 1 # Number of attempts for transaction submission
   wait_after_creation: 15 # Seconds to wait after token creation (only if EXTREME FAST is disabled)
-  wait_after_buy: 15 # Holding period after buy transaction
+  wait_after_buy: 120 # Holding period after buy transaction
   wait_before_new_token: 15 # Pause between token trades
 
 # Token and account management

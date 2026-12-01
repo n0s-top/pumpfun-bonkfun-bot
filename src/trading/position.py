@@ -15,6 +15,9 @@ class ExitReason(Enum):
     TAKE_PROFIT = "take_profit"
     STOP_LOSS = "stop_loss"
     MAX_HOLD_TIME = "max_hold_time"
+    TRAILING_STOP = "trailing_stop"
+    BREAKEVEN = "breakeven"
+    TIME_STOP = "time_stop"
     MANUAL = "manual"
 
 
@@ -37,6 +40,10 @@ class Position:
     take_profit_price: float | None = None
     stop_loss_price: float | None = None
     max_hold_time: int | None = None  # seconds
+    trailing_stop_percentage: float | None = None  # 0.2 = 20% from peak
+    breakeven_after_percentage: float | None = None  # move SL to 0 after +X%
+    time_stop_seconds: int | None = None  # separate from max_hold_time
+    peak_price: float | None = None  # high-water mark for trailing stop
 
     # Status
     is_active: bool = True
@@ -60,6 +67,9 @@ class Position:
         stop_loss_percentage: float | None = None,
         max_hold_time: int | None = None,
         quantity_raw: int | None = None,
+        trailing_stop_percentage: float | None = None,
+        breakeven_after_percentage: float | None = None,
+        time_stop_seconds: int | None = None,
     ) -> "Position":
         """Create a position from a successful buy transaction.
 
@@ -72,6 +82,9 @@ class Position:
             stop_loss_percentage: Stop loss percentage (0.2 = 20% loss)
             max_hold_time: Maximum hold time in seconds
             quantity_raw: `quantity` in raw token units, when the buy read it exactly
+            trailing_stop_percentage: Trail stop from peak price (0.2 = 20%)
+            breakeven_after_percentage: Move stop-loss to entry after +X% gain
+            time_stop_seconds: Exit after this many seconds (separate from max_hold)
 
         Returns:
             Position instance
@@ -94,6 +107,10 @@ class Position:
             take_profit_price=take_profit_price,
             stop_loss_price=stop_loss_price,
             max_hold_time=max_hold_time,
+            trailing_stop_percentage=trailing_stop_percentage,
+            breakeven_after_percentage=breakeven_after_percentage,
+            time_stop_seconds=time_stop_seconds,
+            peak_price=entry_price,
         )
 
     def should_exit(self, current_price: float) -> tuple[bool, ExitReason | None]:
@@ -108,15 +125,37 @@ class Position:
         if not self.is_active:
             return False, None
 
+        # Update trailing-stop high-water mark.
+        if current_price > 0:
+            if self.peak_price is None or current_price > self.peak_price:
+                self.peak_price = current_price
+
+        # Breakeven: move stop-loss to entry after enough gain.
+        if (
+            self.breakeven_after_percentage is not None
+            and current_price >= self.entry_price * (1 + self.breakeven_after_percentage)
+            and (self.stop_loss_price is None or self.stop_loss_price < self.entry_price)
+        ):
+            self.stop_loss_price = self.entry_price
+
         if self.take_profit_price and current_price >= self.take_profit_price:
             return True, ExitReason.TAKE_PROFIT
 
         if self.stop_loss_price and current_price <= self.stop_loss_price:
-            return True, ExitReason.STOP_LOSS
+            return True, ExitReason.BREAKEVEN if self.stop_loss_price == self.entry_price else ExitReason.STOP_LOSS
 
-        # Check max hold time
+        if (
+            self.trailing_stop_percentage is not None
+            and self.peak_price is not None
+            and current_price <= self.peak_price * (1 - self.trailing_stop_percentage)
+        ):
+            return True, ExitReason.TRAILING_STOP
+
         if self.should_exit_on_time():
             return True, ExitReason.MAX_HOLD_TIME
+
+        if self.should_exit_on_time_stop():
+            return True, ExitReason.TIME_STOP
 
         return False, None
 
@@ -135,6 +174,13 @@ class Position:
             return False
         elapsed_time = (datetime.utcnow() - self.entry_time).total_seconds()
         return elapsed_time >= self.max_hold_time
+
+    def should_exit_on_time_stop(self) -> bool:
+        """Check the time-stop exit, separate from max_hold_time."""
+        if not self.is_active or not self.time_stop_seconds:
+            return False
+        elapsed_time = (datetime.utcnow() - self.entry_time).total_seconds()
+        return elapsed_time >= self.time_stop_seconds
 
     def close_position(self, exit_price: float, exit_reason: ExitReason) -> None:
         """Close the position with exit details.

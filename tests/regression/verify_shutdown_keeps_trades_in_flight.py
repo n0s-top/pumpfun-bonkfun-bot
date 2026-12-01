@@ -300,6 +300,9 @@ class _Client:
     async def get_health(self) -> str:
         return "ok"
 
+    async def get_sol_balance(self, _pubkey: object) -> int:
+        return 10**9
+
     async def close(self) -> None:
         return None
 

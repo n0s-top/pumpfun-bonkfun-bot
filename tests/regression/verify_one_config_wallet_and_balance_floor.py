@@ -50,6 +50,7 @@ import config_loader  # noqa: E402
 from core.pubkeys import WSOL_MINT  # noqa: E402
 from interfaces.core import Platform, TokenInfo  # noqa: E402
 from trading.base import TradeResult  # noqa: E402
+from trading.risk_engine import RiskEngine  # noqa: E402
 from trading.universal_trader import UniversalTrader  # noqa: E402
 
 RUNNER = PROJECT_ROOT / "src" / "bot_runner.py"
@@ -173,8 +174,10 @@ def _trader(client: _Client, floor: float | None) -> UniversalTrader:
     trader.extreme_fast_mode = True
     trader.yolo_mode = False
     trader.quote_amounts = {WSOL_MINT: 0.01}
+    trader.risk_engine = RiskEngine()
+    trader._session_realized_sol = 0.0  # noqa: SLF001
 
-    async def execute(_token: TokenInfo) -> TradeResult:
+    async def execute(_token: TokenInfo, **_kwargs: object) -> TradeResult:
         client.events.append("buy")
         return TradeResult(success=False, error_message="stub")
 
@@ -230,8 +233,8 @@ async def _floor_problems() -> list[str]:
         client.events.clear()
         await trader._handle_token(_coin())  # noqa: SLF001
         await _settle(trader)
-        if client.events != ["buy", "read"]:
-            problems.append(f"above the floor: {client.events}, want a buy then a read")
+        if client.events != ["read", "buy", "read"]:
+            problems.append(f"above the floor: {client.events}, want a risk read, a buy then a read")
         client.fail = True
         await trader._read_balance()  # noqa: SLF001
         if trader._below_min_balance:  # noqa: SLF001
@@ -242,8 +245,8 @@ async def _floor_problems() -> list[str]:
         await trader._read_balance()  # noqa: SLF001
         await trader._handle_token(_coin())  # noqa: SLF001
         await _settle(trader)
-        if plain.events != ["buy"]:
-            problems.append(f"without a floor: {plain.events}, want only the buy")
+        if plain.events != ["read", "buy"]:
+            problems.append(f"without a floor: {plain.events}, want a risk read then the buy")
     finally:
         logging.getLogger().removeHandler(logs)
     return problems

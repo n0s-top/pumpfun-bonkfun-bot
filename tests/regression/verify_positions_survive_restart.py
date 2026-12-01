@@ -179,6 +179,9 @@ class _Client:
     async def verify_transaction_status(self, _sig: str) -> ConfirmationStatus:
         return self.status
 
+    async def get_sol_balance(self, _pubkey: object) -> int:
+        return 10**9
+
     async def get_health(self) -> str:
         return "ok"
 
@@ -854,7 +857,7 @@ async def _trader_run(
     async def no_quotes() -> None:
         return None
 
-    async def buy(token_info: TokenInfo) -> TradeResult:
+    async def buy(token_info: TokenInfo, **_kwargs: object) -> TradeResult:
         events.append(f"buy {token_info.symbol}")
         return _buy()
 

@@ -473,7 +473,9 @@ class PlatformAwareBuyer(Trader):
         """
         return self.quote_amounts.get(quote_mint)
 
-    async def execute(self, token_info: TokenInfo) -> TradeResult:
+    async def execute(
+        self, token_info: TokenInfo, buy_amount_override: float | None = None
+    ) -> TradeResult:
         """Execute buy operation using platform-specific implementations.
 
         A failure says what is known: SUBMIT_FAILED when nothing can have
@@ -538,6 +540,8 @@ class PlatformAwareBuyer(Trader):
             # A quote asset with no configured amount cannot be traded: spending
             # `amount` of it would be a different order of magnitude.
             quote_amount = self._resolve_quote_amount(quote_mint)
+            if buy_amount_override is not None and quote_mint == WSOL_MINT:
+                quote_amount = buy_amount_override
             if quote_amount is None:
                 return TradeResult(
                     success=False,

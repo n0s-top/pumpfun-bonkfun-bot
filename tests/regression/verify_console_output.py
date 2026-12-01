@@ -28,13 +28,20 @@ import contextlib
 import io
 import logging
 import os
-import pty
 import re
 import subprocess
 import sys
 import tempfile
 import unicodedata
 from pathlib import Path
+
+# pty is Unix-only; skip related checks on Windows
+try:
+    import pty
+    HAS_PTY = True
+except ImportError:
+    HAS_PTY = False
+    pty = None  # type: ignore
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
@@ -228,7 +235,7 @@ def check_d_secrets_masked() -> bool:
 
 
 def check_e_events_still_logged() -> bool:
-    source = "\n".join(p.read_text() for p in (PROJECT_ROOT / "src").rglob("*.py"))
+    source = "\n".join(p.read_text(encoding="utf-8") for p in (PROJECT_ROOT / "src").rglob("*.py"))
     problems = [
         f"no log line in src/ says {w!r}" for w in EVENT_WORDS if w not in source
     ]
@@ -242,7 +249,7 @@ def check_e_events_still_logged() -> bool:
 def _pump_bot(args: list[str], folder: str, *, tty: bool) -> tuple[int, str]:
     code = f"import sys; sys.path.insert(0, {str(PROJECT_ROOT / 'src')!r}); import bot_runner; bot_runner.main({args!r})"
     env = {k: v for k, v in os.environ.items() if k != "NO_COLOR"}
-    if not tty:
+    if not tty or not HAS_PTY:
         run = subprocess.run(  # noqa: S603
             [sys.executable, "-c", code],
             cwd=folder,
@@ -279,13 +286,17 @@ def _pump_bot(args: list[str], folder: str, *, tty: bool) -> tuple[int, str]:
 def check_f_pump_bot_prints_through_it() -> bool:
     problems = []
     with tempfile.TemporaryDirectory() as folder:
-        status, out = _pump_bot(["--verbose"], folder, tty=True)
-        plain = ESC.sub("", out)
-        line = next((x for x in plain.splitlines() if "Bot directory" in x), "")
-        if status != 1 or not re.match(r"^\d\d:\d\d:\d\d  ERROR Bot directory", line):
-            problems.append(f"terminal run: status {status}, line {line!r}")
-        if not ESC.search(out):
-            problems.append("terminal run printed no colour")
+        if HAS_PTY:
+            status, out = _pump_bot(["--verbose"], folder, tty=True)
+            plain = ESC.sub("", out)
+            line = next((x for x in plain.splitlines() if "Bot directory" in x), "")
+            if status != 1 or not re.match(r"^\d\d:\d\d:\d\d  ERROR Bot directory", line):
+                problems.append(f"terminal run: status {status}, line {line!r}")
+            if not ESC.search(out):
+                problems.append("terminal run printed no colour")
+        else:
+            # On Windows, pty is not available; just test piped mode
+            pass
         status, out = _pump_bot([], folder, tty=False)
         if status != 1 or " - root - ERROR - Bot directory" not in out:
             problems.append(f"piped run: status {status}, not the log file's format")

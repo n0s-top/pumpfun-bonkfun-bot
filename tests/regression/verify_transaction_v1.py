@@ -139,7 +139,7 @@ class _OfflineClient(SolanaClient):
 
 
 def _load(path: Path) -> dict:
-    with path.open() as handle:
+    with path.open(encoding="utf-8") as handle:
         return json.load(handle)
 
 
@@ -158,7 +158,7 @@ def check_every_call_site_accepts_v1() -> bool:
         for path in sorted((PROJECT_ROOT / root).rglob("*.py")):
             if "generated" in path.parts:
                 continue
-            text = path.read_text()
+            text = path.read_text(encoding="utf-8")
             for match in MSV_PATTERN.finditer(text):
                 value = match.group(1) or match.group(2)
                 if int(value) < MIN_SUPPORTED_VERSION:
@@ -290,7 +290,7 @@ def check_examples_route_on_logs() -> bool:
             # stream for them to go blind on.
             if path.parent.name == "decode":
                 continue
-            source = path.read_text()
+            source = path.read_text(encoding="utf-8")
             if "VersionedTransaction.from_bytes" not in source:
                 continue
             if "logMessages" not in source:

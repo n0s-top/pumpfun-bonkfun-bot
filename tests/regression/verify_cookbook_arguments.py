@@ -60,7 +60,7 @@ def runnable_scripts() -> list[Path]:
         The runnable scripts, sorted. Import-only helpers are excluded.
     """
     return sorted(
-        p for p in COOKBOOK.rglob("*.py") if '__name__ == "__main__"' in p.read_text()
+        p for p in COOKBOOK.rglob("*.py") if '__name__ == "__main__"' in p.read_text(encoding="utf-8")
     )
 
 
@@ -68,7 +68,7 @@ def check_no_module_level_argv() -> None:
     """Input must be read inside a function, not while the module imports."""
     offenders = []
     for path in runnable_scripts():
-        tree = ast.parse(path.read_text())
+        tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in tree.body:
             for sub in ast.walk(node):
                 if isinstance(sub, ast.Attribute) and sub.attr == "argv":
@@ -83,7 +83,7 @@ def check_no_placeholders() -> None:
     """A placeholder is not a default; it is a crash with extra steps."""
     offenders = []
     for path in runnable_scripts():
-        for number, line in enumerate(path.read_text().splitlines(), 1):
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
             if PLACEHOLDER.search(line) and not line.lstrip().startswith("#"):
                 offenders.append(
                     f"{path.relative_to(PROJECT_ROOT)}:{number}: {line.strip()[:70]}"
@@ -98,7 +98,7 @@ def check_scripts_use_argparse() -> None:
     offenders = [
         str(path.relative_to(PROJECT_ROOT))
         for path in runnable_scripts()
-        if path.name not in NO_INPUT and "ArgumentParser" not in path.read_text()
+        if path.name not in NO_INPUT and "ArgumentParser" not in path.read_text(encoding="utf-8")
     ]
     assert not offenders, "scripts taking input without argparse:\n  " + "\n  ".join(
         offenders
@@ -109,7 +109,7 @@ def check_defaults_are_usable() -> None:
     """Every argparse default must be a value the script can actually run with."""
     offenders = []
     for path in runnable_scripts():
-        tree = ast.parse(path.read_text())
+        tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             if not (
                 isinstance(node, ast.Call)

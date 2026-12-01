@@ -438,6 +438,10 @@ def _manager(
     manager.wait_time_after_buy = 0
     manager.price_check_interval = 0
     manager.max_exit_sell_attempts = EXIT_ATTEMPTS
+    manager.trailing_stop_percentage = None
+    manager.breakeven_after_percentage = None
+    manager.time_stop_seconds = None
+    manager._on_realized_pnl = None  # noqa: SLF001
     manager.cleanup_mode = "after_sell"
     manager.cleanup_with_priority_fee = False
     manager.cleanup_force_close_with_burn = True

@@ -64,10 +64,13 @@ Not specific to any of the launchpads below.
 | [`pumpfun/listen/pumpfun_listen_tokens_deshred.py`](pumpfun/listen/pumpfun_listen_tokens_deshred.py) | New coins over Geyser `SubscribeDeshred` — earlier, but pre-execution: no logs, no CreateEvent, no outcome, and router-created coins are invisible |
 | [`pumpfun/listen/pumpfun_listen_wallet_trades.py`](pumpfun/listen/pumpfun_listen_wallet_trades.py) | One wallet's bonding-curve buys and sells — copy trading |
 | [`pumpfun/listen/pumpfun_capture_transactions_blocksubscribe.py`](pumpfun/listen/pumpfun_capture_transactions_blocksubscribe.py) | Save live transactions to disk, to build a fixture |
+| [`pumpfun/listen/pumpfun_export_mako_jsonl.py`](pumpfun/listen/pumpfun_export_mako_jsonl.py) | Export trades to Mako JSONL for backtesting |
 
 `tools/compare_listeners.py` races the listeners against each other;
 `tools/compare_deshred_latency.py` races the deshred stream against the executed one
 and sizes its blind spot.
+`tools/backtest_mako.py` backtests TP/SL strategies on exported JSONL.
+`tools/convert_captured_to_mako.py` converts captured JSON to Mako JSONL.
 
 ### Read state
 

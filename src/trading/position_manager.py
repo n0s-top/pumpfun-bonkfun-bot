@@ -163,6 +163,7 @@ class PositionManager:
         priority_fee_manager: PriorityFeeManager,
         platform_implementations: PlatformImplementations,
         store: PositionStore | None = None,
+        on_realized_pnl: "Callable[[float], None] | None" = None,
     ) -> None:
         """Set up the manager; without a `store` nothing is written to disk."""
         self.seller = seller
@@ -178,6 +179,13 @@ class PositionManager:
         self.take_profit_percentage = settings.take_profit_percentage
         self.stop_loss_percentage = settings.stop_loss_percentage
         self.max_hold_time = settings.max_hold_time
+        self.trailing_stop_percentage = getattr(
+            settings, "trailing_stop_percentage", None
+        )
+        self.breakeven_after_percentage = getattr(
+            settings, "breakeven_after_percentage", None
+        )
+        self.time_stop_seconds = getattr(settings, "time_stop_seconds", None)
         # The attempt cap is clamped: below 1 would mean "never try to sell".
         self.price_check_interval, self.max_exit_sell_attempts = (
             settings.price_check_interval,
@@ -199,6 +207,7 @@ class PositionManager:
         # One task per position still running its exit strategy.
         self._open: set[asyncio.Task] = set()
         self.store = store
+        self._on_realized_pnl = on_realized_pnl
 
     @property
     def monitors(self) -> bool:
@@ -1263,6 +1272,9 @@ class PositionManager:
             take_profit_percentage=self.take_profit_percentage,
             stop_loss_percentage=self.stop_loss_percentage,
             max_hold_time=self.max_hold_time,
+            trailing_stop_percentage=self.trailing_stop_percentage,
+            breakeven_after_percentage=self.breakeven_after_percentage,
+            time_stop_seconds=self.time_stop_seconds,
         )
         if entry_time is not None:
             position.entry_time = entry_time
@@ -1702,6 +1714,11 @@ class PositionManager:
                 # bounded exit handling next time the feed went down.
                 if current_price > 0:
                     last_known_price = current_price
+                    if (
+                        position.peak_price is None
+                        or current_price > position.peak_price
+                    ):
+                        position.peak_price = current_price
 
                 # Check if position should be exited
                 should_exit, exit_reason = position.should_exit(current_price)
@@ -1970,6 +1987,8 @@ class PositionManager:
             realised.missing += 1
         else:
             realised.add(pnl)
+            if self._on_realized_pnl is not None:
+                self._on_realized_pnl(pnl.sol_quote - pnl.sol_costs)
         if not last and self.store is not None:
             self.store.set_realised(token_info.mint, realised)
         try:

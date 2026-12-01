@@ -75,7 +75,7 @@ def check_no_hardcoded_sol_unit_in_pricing() -> None:
     for path in sorted(SRC.rglob("*.py")):
         if "generated" in path.parts or not _in_scope(path):
             continue
-        for line in _scales_by_sol_literal(ast.parse(path.read_text())):
+        for line in _scales_by_sol_literal(ast.parse(path.read_text(encoding="utf-8"))):
             offenders.append(
                 f"{path.relative_to(PROJECT_ROOT)}:{line}: scales by {SOL_LITERAL}"
             )

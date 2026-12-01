@@ -146,7 +146,7 @@ LAUNCHLAB_STREAMS = HERE / "raw_launchlab_creates_from_deshred.json"
 REVERTED_TX = next(
     entry["transaction"]
     for entry in json.loads(
-        (HERE / "recorded_reverts_from_gettransaction.json").read_text()
+        (HERE / "recorded_reverts_from_gettransaction.json").read_text(encoding="utf-8")
     )
     if entry["signature"].startswith("3BP2RDMc")
 )
@@ -206,7 +206,7 @@ def _captured(run):  # noqa: ANN001, ANN202
             out = run()
             rows_file = Path("trades") / "trades.log"
             rows = (
-                [json.loads(line) for line in rows_file.read_text().splitlines()]
+                [json.loads(line) for line in rows_file.read_text(encoding="utf-8").splitlines()]
                 if rows_file.exists()
                 else []
             )
@@ -221,7 +221,7 @@ def _captured(run):  # noqa: ANN001, ANN202
 
 
 def _load(path: Path) -> object:
-    return json.loads(path.read_text())
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def _logs_frame(tx: dict) -> dict:
@@ -809,6 +809,10 @@ def _manager(seller: PlatformAwareSeller, client: _Client) -> PositionManager:
     manager.wait_time_after_buy = 0
     manager.price_check_interval = 0
     manager.max_exit_sell_attempts = 1
+    manager.trailing_stop_percentage = None
+    manager.breakeven_after_percentage = None
+    manager.time_stop_seconds = None
+    manager._on_realized_pnl = None  # noqa: SLF001
     manager.cleanup_mode = "disabled"
     manager.cleanup_with_priority_fee = False
     manager.cleanup_force_close_with_burn = False
@@ -1221,8 +1225,8 @@ def _quoted(text: str, names: set[str]) -> set[str]:
 
 def _readme_problems() -> list[str]:
     bad = []
-    readme = (PROJECT_ROOT / "README.md").read_text()
-    runner = (PROJECT_ROOT / "src/bot_runner.py").read_text()
+    readme = (PROJECT_ROOT / "README.md").read_text(encoding="utf-8")
+    runner = (PROJECT_ROOT / "src/bot_runner.py").read_text(encoding="utf-8")
     default = re.search(r'get\("token_wait_timeout", (\d+)\)', runner)
     line = next(
         (x for x in readme.splitlines() if "`timing.token_wait_timeout`" in x), ""
@@ -1245,7 +1249,7 @@ def _yaml_problems(path: Path) -> list[str]:
     bad = []
     platforms = {p.value for p in Platform}
     listeners = {k for kinds in PLATFORM_LISTENER_COMPATIBILITY.values() for k in kinds}
-    lines = path.read_text().splitlines()
+    lines = path.read_text(encoding="utf-8").splitlines()
     platform_at = next(i for i, x in enumerate(lines) if x.startswith("platform:"))
     options = next(
         (x for x in reversed(lines[:platform_at]) if x.startswith("# Options:")), ""
