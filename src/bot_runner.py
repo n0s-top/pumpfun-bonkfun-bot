@@ -47,6 +47,9 @@ from trading.checks.builtin import BUILTINS
 from trading.position_store import holds_positions
 from trading.run_lock import RunLock
 from trading.settings import DEFAULT_MAX_EXIT_SELL_ATTEMPTS, TraderSettings
+from trading.smart_money_copy_trader import (
+    create_smart_money_copy_trader,
+)
 from trading.universal_trader import UniversalTrader
 from utils import console
 from utils.logger import (
@@ -213,6 +216,22 @@ def build_trader_settings(
         buy_amount=cfg["trade"]["buy_amount"],
         buy_slippage=cfg["trade"]["buy_slippage"],
         sell_slippage=cfg["trade"]["sell_slippage"],
+        # Trading strategy: "universal" (default) or "smart_money_copy"
+        strategy=cfg.get("strategy", "universal"),
+        smart_money_wallets_file=cfg.get("smart_money_wallets_file"),
+        smart_money_history_file=cfg.get("smart_money", {}).get("history_file"),
+        smart_money_refresh_seconds=cfg.get("smart_money", {}).get(
+            "refresh_seconds", 300.0
+        ),
+        smart_money_top=cfg.get("smart_money", {}).get("top", 100),
+        smart_money_min_score=cfg.get("smart_money", {}).get("min_score", 70.0),
+        smart_money_auto_discover=cfg.get("smart_money", {}).get("auto_discover", True),
+        smart_money_max_entry_runup_pct=cfg.get("smart_money", {}).get(
+            "max_entry_runup_pct", 0.5
+        ),
+        smart_money_min_liquidity_sol=cfg.get("smart_money", {}).get(
+            "min_liquidity_sol", 0.0
+        ),
         # Extreme fast mode settings
         extreme_fast_mode=cfg["trade"].get("extreme_fast_mode", False),
         extreme_fast_token_amount=cfg["trade"].get("extreme_fast_token_amount", 30),
@@ -284,6 +303,8 @@ def build_trader_settings(
         compute_units=cfg.get("compute_units", {}),
         # Node provider configuration
         max_rps=cfg.get("node", {}).get("max_rps", 25),
+        # HTTP health check server
+        health_port=cfg.get("health", {}).get("port", 0),
         # Open positions, resumed on the next start
         positions_file=positions_file or positions_file_for(cfg.get("name")),
     )
@@ -417,12 +438,27 @@ async def _start_unlocked(cfg: dict, positions_file: str | None) -> bool:
         logger.error(f"Bot '{cfg['name']}' not started: rpc_endpoint {problem}")
         return False
 
-    # Initialize universal trader with platform-specific configuration
+    # Build trader settings once; both trader types consume them.
+    settings = build_trader_settings(cfg, platform, positions_file)
+
+    # Initialize trader: UniversalTrader for the default strategy,
+    # SmartMoneyCopyTrader for the smart-money-copy strategy.
     try:
-        # The checks built above, so a check is built once.
-        trader = UniversalTrader(
-            build_trader_settings(cfg, platform, positions_file), checks=checks
-        )
+        if settings.strategy == "smart_money_copy":
+            trader = create_smart_money_copy_trader(
+                settings,
+                wallets_file=settings.smart_money_wallets_file,
+                top=settings.smart_money_top,
+                min_score=settings.smart_money_min_score,
+                refresh_seconds=settings.smart_money_refresh_seconds,
+                auto_discover=settings.smart_money_auto_discover,
+                history_file=settings.smart_money_history_file,
+                max_entry_runup_pct=settings.smart_money_max_entry_runup_pct,
+                min_liquidity_sol=settings.smart_money_min_liquidity_sol,
+                max_open_positions=settings.max_open_positions,
+            )
+        else:
+            trader = UniversalTrader(settings, checks=checks)
 
         await trader.start()
 

@@ -13,6 +13,7 @@ class EventType(Enum):
     MARKET_DATA = "market_data"
     ORDER_BOOK_UPDATE = "order_book_update"
     TRADE = "trade"
+    NEW_TOKEN = "new_token"
     FUNDING_RATE = "funding_rate"
     SIGNAL = "signal"
     ORDER = "order"

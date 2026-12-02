@@ -20,14 +20,26 @@ and beats random. No funds move.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import math
 import sys
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 
 from solders.pubkey import Pubkey
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+from trading.smart_money_history import (
+    CopyModel,
+    copy_entry_fill,
+    copy_exit_thresholds,
+    copy_trade_pnl,
+)
 
 DEFAULT_FEE = 0.0125
 _AVG_SECONDS = 3.0
@@ -36,6 +48,7 @@ LAMPORTS = 1_000_000_000
 THREE_WS_LEADERBOARD = (
     "https://three.ws/api/pump/smart-money?leaderboard=1&limit=100&min_coins=4"
 )
+SMART_MONEY_API_ENDPOINTS = [THREE_WS_LEADERBOARD]
 
 
 def normalize_mint(value: object) -> str | None:
@@ -46,6 +59,43 @@ def normalize_mint(value: object) -> str | None:
         return str(Pubkey.from_string(candidate))
     except (TypeError, ValueError):
         return None
+
+
+def load_wallets_from_file(path: str) -> set[str]:
+    """Load wallet addresses from a JSON or text file curated from internet research.
+
+    JSON: a list of wallet strings, or an object with a "wallets" key.
+    Text: one wallet address per line; blank lines and '#' comments are skipped.
+    Returns an empty set on any read/parse error.
+    """
+    out: set[str] = set()
+    try:
+        with open(path, encoding="utf-8") as f:
+            raw = f.read().strip()
+    except (OSError, UnicodeDecodeError):
+        return out
+    if not raw:
+        return out
+    try:
+        data = json.loads(raw)
+        if isinstance(data, list):
+            items = data
+        elif isinstance(data, dict):
+            items = data.get("wallets", [])
+        else:
+            items = []
+        for w in items:
+            if isinstance(w, str) and w.strip():
+                out.add(w.strip())
+        return out
+    except json.JSONDecodeError:
+        pass
+    for line in raw.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        out.add(line)
+    return out
 
 
 def iter_records(path: Path):
@@ -67,6 +117,23 @@ class Entry:
     price: float
     is_buy: bool
     index: int
+    real_sol_reserves: float = 0.0
+    timestamp: float | None = None
+    slot: int | None = None
+
+
+def _parse_timestamp(value: object) -> float | None:
+    """Parse an ISO timestamp with timezone information, or return None."""
+    if not isinstance(value, str):
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        return None
+    timestamp = parsed.timestamp()
+    return timestamp if math.isfinite(timestamp) else None
 
 
 def load_entries(path: Path, max_lines: int | None = None) -> list[Entry]:
@@ -85,6 +152,17 @@ def load_entries(path: Path, max_lines: int | None = None) -> list[Entry]:
         price = ev.get("price")
         if not mint or not user or price in (None, 0):
             continue
+        try:
+            real_sol_reserves = float(ev.get("real_sol_reserves", 0)) / LAMPORTS
+        except (TypeError, ValueError):
+            real_sol_reserves = 0.0
+        timestamp = _parse_timestamp(ev.get("timestamp"))
+        raw_slot = ev.get("slot")
+        slot = (
+            raw_slot
+            if isinstance(raw_slot, int) and not isinstance(raw_slot, bool)
+            else None
+        )
         index += 1
         entries.append(
             Entry(
@@ -93,30 +171,63 @@ def load_entries(path: Path, max_lines: int | None = None) -> list[Entry]:
                 price=price,
                 is_buy=ev.get("txType") == "buy",
                 index=index,
+                real_sol_reserves=real_sol_reserves,
+                timestamp=timestamp,
+                slot=slot,
             )
         )
+    if entries and all(entry.timestamp is not None for entry in entries):
+        entries.sort(key=lambda entry: (entry.timestamp, entry.index))
+        for index, entry in enumerate(entries, start=1):
+            entry.index = index
     return entries
 
 
 def fetch_proven_wallets(limit: int = 100, min_score: float = 70.0) -> set[str]:
-    """Pull proven wallets from three.ws public leaderboard. Empty on any error."""
-    url = f"{THREE_WS_LEADERBOARD}&limit={limit}"
-    try:
-        with urllib.request.urlopen(url, timeout=15) as r:
-            data = json.loads(r.read().decode())
-    except (urllib.error.URLError, OSError, json.JSONDecodeError, ValueError):
-        return set()
-    rows = data if isinstance(data, list) else data.get("wallets", [])
+    """Pull proven wallets from public smart-money leaderboards.
+
+    Tries each endpoint in SMART_MONEY_API_ENDPOINTS in order and merges the
+    results. Returns an empty set if every endpoint fails, so the caller can
+    fall back to self-computed reputation or a local wallets file.
+    """
     out: set[str] = set()
-    for row in rows:
-        if not isinstance(row, dict):
+    uncopyable_labels = {
+        "sniper",
+        "dev",
+        "bot",
+        "micro",
+        "cluster",
+        "lucky_hit",
+        "small_sample",
+        "inactive",
+    }
+    for url in SMART_MONEY_API_ENDPOINTS:
+        try:
+            req = urllib.request.Request(
+                f"{url}&limit={limit}" if "limit=" not in url else url,
+                headers={"User-Agent": "pump-bot/1.0"},
+            )
+            with urllib.request.urlopen(req, timeout=15) as r:
+                data = json.loads(r.read().decode())
+        except (urllib.error.URLError, OSError, json.JSONDecodeError, ValueError):
             continue
-        score = row.get("score")
-        if score is not None and score < min_score:
-            continue
-        w = row.get("wallet")
-        if w:
-            out.add(str(w))
+        rows = data if isinstance(data, list) else data.get("wallets", [])
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            labels = row.get("labels")
+            if labels is None:
+                labels = [row.get("label")] if row.get("label") else []
+            if any(str(label).lower() in uncopyable_labels for label in labels):
+                continue
+            score = row.get("score")
+            if score is None:
+                score = row.get("smart_money_score")
+            if score is not None and score < min_score:
+                continue
+            wallet = row.get("wallet")
+            if wallet:
+                out.add(str(wallet))
     return out
 
 
@@ -159,19 +270,29 @@ def build_reputation(
 
 
 def judge(entries: list[Entry]) -> dict[str, bool]:
-    peak: dict[str, float] = {}
+    peak_reserve: dict[str, float] = {}
     for e in entries:
-        peak[e.mint] = max(peak.get(e.mint, 0.0), e.real_sol)
-    return {m: p >= WIN_RESERVE_SOL for m, p in peak.items()}
+        peak_reserve[e.mint] = max(peak_reserve.get(e.mint, 0.0), e.real_sol_reserves)
+    return {m: reserve >= WIN_RESERVE_SOL for m, reserve in peak_reserve.items()}
 
 
 def select_wallets(
-    entries: list[Entry], use_api: bool, top: int, min_score: float
+    entries: list[Entry],
+    use_api: bool,
+    top: int,
+    min_score: float,
+    wallets_file: str | None = None,
 ) -> set[str]:
+    file_wallets = load_wallets_from_file(wallets_file) if wallets_file else set()
     if use_api:
         api = fetch_proven_wallets(limit=top * 2, min_score=min_score)
         if api:
-            return set(list(api)[:top])
+            # Use API-proven wallets directly. copy_backtest already filters
+            # by actual presence in the data, so no train-overlap pre-filter.
+            combined = api | file_wallets
+            return set(list(combined)[:top])
+    if file_wallets:
+        return set(list(file_wallets)[:top])
     # fallback: self-computed reputation from the train window
     ranked = sorted(
         build_reputation(entries, judge(entries)).items(),
@@ -190,26 +311,51 @@ def copy_backtest(
     slippage: float,
     impact_per_sol: float,
     tp: float,
+    sl: float,
     hold_seconds: float,
+    max_entry_runup_pct: float | None = None,
+    reference_prices: dict[str, float] | None = None,
 ) -> tuple[int, int, float, list[float]]:
     """Copy the first buy of each coin made by a proven wallet in `entries`."""
-    impact = impact_per_sol * size_sol
+    model = CopyModel(
+        size_sol=size_sol,
+        fee=fee,
+        tip_sol=tip_sol,
+        buy_slippage=slippage,
+        sell_slippage=slippage,
+        impact_per_sol=impact_per_sol,
+        take_profit=tp,
+        stop_loss=sl,
+        hold_seconds=hold_seconds,
+    )
+    if max_entry_runup_pct is not None and (
+        isinstance(max_entry_runup_pct, bool)
+        or not math.isfinite(max_entry_runup_pct)
+        or max_entry_runup_pct < 0
+    ):
+        raise ValueError("max_entry_runup_pct must be finite and non-negative")
     seen: set[str] = set()
     pending: list[dict] = []
+    first_prices = dict(reference_prices or {})
     for e in entries:
+        reference_price = first_prices.setdefault(e.mint, e.price)
         if not e.is_buy or e.user not in proven or e.mint in seen:
             continue
+        if max_entry_runup_pct is not None and e.price > reference_price * (
+            1 + max_entry_runup_pct
+        ):
+            continue
         seen.add(e.mint)
-        fill = e.price * (1 + slippage + impact)
-        tokens = size_sol / fill
-        spent = size_sol * (1 + fee) + tip_sol
+        fill = copy_entry_fill(e.price, model)
+        tp_price, sl_price = copy_exit_thresholds(fill, model)
         pending.append(
             {
                 "mint": e.mint,
-                "tokens": tokens,
-                "spent": spent,
+                "entry_fill": fill,
                 "entry_index": e.index,
-                "tp_price": e.price * (1 + tp),
+                "entry_timestamp": e.timestamp,
+                "tp_price": tp_price,
+                "sl_price": sl_price,
                 "exit_index": e.index + int(hold_seconds / _AVG_SECONDS),
             }
         )
@@ -218,19 +364,24 @@ def copy_backtest(
     net = 0.0
     pnls: list[float] = []
     last_price: dict[str, float] = {}
+    last_index: dict[str, int] = {}
     for e in entries:
         last_price[e.mint] = e.price
+        last_index[e.mint] = e.index
         for pos in list(pending):
-            if pos["mint"] != e.mint:
+            if pos["mint"] != e.mint or e.index <= pos["entry_index"]:
                 continue
             price = e.price
-            age_reached = e.index >= pos["exit_index"]
+            if pos["entry_timestamp"] is not None and e.timestamp is not None:
+                age_reached = e.timestamp - pos["entry_timestamp"] >= hold_seconds
+            else:
+                age_reached = e.index >= pos["exit_index"]
             tp_hit = price >= pos["tp_price"]
-            if not (tp_hit or age_reached):
+            sl_hit = price <= pos["sl_price"]
+            if not (tp_hit or sl_hit or age_reached):
                 continue
-            exit_price = price if tp_hit else last_price.get(e.mint, price)
-            proceeds = pos["tokens"] * exit_price * (1 - fee) - tip_sol
-            pnl = proceeds - pos["spent"]
+            exit_price = price if tp_hit or sl_hit else last_price.get(e.mint, price)
+            pnl = copy_trade_pnl(pos["entry_fill"], exit_price, model)
             net += pnl
             pnls.append(pnl)
             if pnl > 0:
@@ -240,11 +391,12 @@ def copy_backtest(
             pending.remove(pos)
     # close anything still open at end-of-data
     for pos in pending:
+        if last_index.get(pos["mint"], 0) <= pos["entry_index"]:
+            continue
         price = last_price.get(pos["mint"], 0.0)
         if price <= 0:
             continue
-        proceeds = pos["tokens"] * price * (1 - fee) - tip_sol
-        pnl = proceeds - pos["spent"]
+        pnl = copy_trade_pnl(pos["entry_fill"], price, model)
         net += pnl
         pnls.append(pnl)
         if pnl > 0:
@@ -263,11 +415,20 @@ def random_baseline(
     slippage: float,
     impact_per_sol: float,
     tp: float,
+    sl: float,
     hold_seconds: float,
+    max_entry_runup_pct: float | None = None,
+    reference_prices: dict[str, float] | None = None,
 ) -> tuple[int, int, float, list[float]]:
     """Copy the same number of random wallets from the same entries."""
-    all_users = {e.user for e in entries}
-    rnd = set(list(all_users)[: len(proven)])
+    all_users = sorted({e.user for e in entries})
+    sample_size = min(len(proven), len(all_users))
+    rnd = set(
+        sorted(
+            all_users,
+            key=lambda user: hashlib.sha256(f"baseline:{user}".encode()).digest(),
+        )[:sample_size]
+    )
     return copy_backtest(
         entries,
         rnd,
@@ -277,7 +438,10 @@ def random_baseline(
         slippage,
         impact_per_sol,
         tp,
+        sl,
         hold_seconds,
+        max_entry_runup_pct,
+        reference_prices,
     )
 
 
@@ -287,15 +451,33 @@ def main() -> int:
     ap.add_argument("--train-frac", type=float, default=0.7)
     ap.add_argument("--top", type=int, default=20)
     ap.add_argument("--min-score", type=float, default=70.0)
-    ap.add_argument("--use-api", action="store_true", default=True)
+    ap.add_argument(
+        "--use-api",
+        action="store_true",
+        default=False,
+        help="Fetch proven wallets from three.ws API (default: use reputation from data)",
+    )
     ap.add_argument("--size", type=float, default=0.05)
     ap.add_argument("--fee", type=float, default=DEFAULT_FEE)
     ap.add_argument("--tip", type=float, default=0.0005)
     ap.add_argument("--slippage", type=float, default=0.01)
     ap.add_argument("--impact", type=float, default=0.5)
     ap.add_argument("--tp", type=float, default=1.0)
+    ap.add_argument("--sl", type=float, default=0.5)
     ap.add_argument("--hold-seconds", type=float, default=120.0)
+    ap.add_argument(
+        "--max-entry-runup-pct",
+        type=float,
+        default=None,
+        help="Skip entries more than this fraction above the first observed price",
+    )
     ap.add_argument("--max-lines", type=int, default=None)
+    ap.add_argument(
+        "--wallets-file",
+        type=str,
+        default=None,
+        help="File of extra proven wallet addresses (JSON list or one-per-line text)",
+    )
     args = ap.parse_args()
 
     entries = load_entries(Path(args.path), args.max_lines)
@@ -307,8 +489,13 @@ def main() -> int:
     cut = int(len(with_wallet) * args.train_frac)
     train = with_wallet[:cut]
     test = with_wallet[cut:]
+    first_seen_prices: dict[str, float] = {}
+    for entry in train:
+        first_seen_prices.setdefault(entry.mint, entry.price)
 
-    proven = select_wallets(train, args.use_api, args.top, args.min_score)
+    proven = select_wallets(
+        train, args.use_api, args.top, args.min_score, args.wallets_file
+    )
     print(f"entries={len(with_wallet)} train={len(train)} test={len(test)}")
     print(f"proven_wallets={len(proven)}")
 
@@ -321,7 +508,10 @@ def main() -> int:
         args.slippage,
         args.impact,
         args.tp,
+        args.sl,
         args.hold_seconds,
+        args.max_entry_runup_pct,
+        first_seen_prices,
     )
     best = max(pnls) if pnls else 0.0
     print(
@@ -338,7 +528,10 @@ def main() -> int:
         args.slippage,
         args.impact,
         args.tp,
+        args.sl,
         args.hold_seconds,
+        args.max_entry_runup_pct,
+        first_seen_prices,
     )
     print(f"random copy test: n={len(pnls2)} wins={w2} losses={l2} net={net2:.6f}")
     return 0

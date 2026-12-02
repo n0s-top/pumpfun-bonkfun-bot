@@ -38,6 +38,20 @@ CONFIG_VALIDATION_RULES = [
     ("trade.buy_slippage", float, 0, 1, "trade.buy_slippage must be between 0 and 1"),
     ("trade.sell_slippage", float, 0, 1, "trade.sell_slippage must be between 0 and 1"),
     (
+        "smart_money.max_entry_runup_pct",
+        (int, float),
+        0,
+        10,
+        "smart_money.max_entry_runup_pct must be between 0 and 10",
+    ),
+    (
+        "smart_money.min_liquidity_sol",
+        (int, float),
+        0,
+        float("inf"),
+        "smart_money.min_liquidity_sol must be a non-negative number of SOL",
+    ),
+    (
         "trade.max_exit_sell_attempts",
         int,
         1,
@@ -57,6 +71,13 @@ CONFIG_VALIDATION_RULES = [
         0,
         float("inf"),
         "trade.min_wallet_balance must be a non-negative number of SOL",
+    ),
+    (
+        "health.port",
+        int,
+        0,
+        65535,
+        "health.port must be a port number between 0 and 65535",
     ),
     (
         "filters.max_transfer_fee_bps",
@@ -176,6 +197,7 @@ SWITCHES = frozenset(
         "separate_process",
         "trade.extreme_fast_mode",
         "trade.trust_create_event",
+        "smart_money.auto_discover",
         "priority_fees.enable_dynamic",
         "priority_fees.enable_fixed",
         "filters.marry_mode",
@@ -262,7 +284,9 @@ def validate_config(config: dict) -> None:
         try:
             value = get_nested_value(config, path)
 
-            if not isinstance(value, expected_type):
+            if (
+                path == "smart_money.max_entry_runup_pct" and isinstance(value, bool)
+            ) or not isinstance(value, expected_type):
                 raise ValueError(f"Type error: {error_msg}")
 
             if isinstance(value, (int, float)) and not (min_val <= value <= max_val):

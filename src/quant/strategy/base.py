@@ -127,6 +127,7 @@ class BaseStrategy(Component):
         self.event_bus.subscribe(EventType.MARKET_DATA, self._on_market_data_wrapper)
         self.event_bus.subscribe(EventType.FILL, self._on_fill_wrapper)
         self.event_bus.subscribe(EventType.ORDER_UPDATE, self._on_order_update_wrapper)
+        self.event_bus.subscribe(EventType.NEW_TOKEN, self._on_new_token_wrapper)
 
     def _unsubscribe_events(self) -> None:
         pass
@@ -143,8 +144,16 @@ class BaseStrategy(Component):
         if self.state == StrategyState.RUNNING:
             await self.on_order_update(event)
 
+    async def _on_new_token_wrapper(self, event: Event) -> None:
+        if self.state == StrategyState.RUNNING:
+            await self.on_new_token(event)
+
     async def _initialize(self) -> None:
         pass
+
+    async def on_new_token(self, _event: Event) -> None:
+        """Mã thông báo pump.fun mới được phát hiện; override trong subclass."""
+        return
 
 
 class StrategyManager(Component):
@@ -178,10 +187,12 @@ class StrategyManager(Component):
     async def _create_strategy(self, config: StrategyConfig) -> BaseStrategy | None:
         from quant.strategy.market_making import MarketMakingStrategy
         from quant.strategy.momentum import MomentumStrategy
+        from quant.strategy.smart_money import SmartMoneyCopyStrategy
         from quant.strategy.stat_arb import StatArbStrategy
 
         strategy_map = {
             "market_making": MarketMakingStrategy,
+            "smart_money_copy": SmartMoneyCopyStrategy,
             "stat_arb": StatArbStrategy,
             "momentum": MomentumStrategy,
         }

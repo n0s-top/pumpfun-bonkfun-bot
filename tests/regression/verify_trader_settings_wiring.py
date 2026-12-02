@@ -41,6 +41,7 @@ import base58  # noqa: E402
 from solders.keypair import Keypair  # noqa: E402
 
 import bot_runner  # noqa: E402
+import config_loader  # noqa: E402
 from core.pubkeys import USDC_MINT, WSOL_MINT  # noqa: E402
 from interfaces.core import Platform  # noqa: E402
 from platforms.stonkfun.addresses import REWARD_PLATFORM_CONFIG  # noqa: E402
@@ -61,6 +62,14 @@ FULL_CONFIG = {
     "wss_endpoint": WSS,
     "private_key": PRIVATE_KEY,
     "launchlab": {"platform_configs": [str(REWARD_PLATFORM_CONFIG)]},
+    "smart_money": {
+        "history_file": "wallet-history.jsonl",
+        "refresh_seconds": 91,
+        "top": 37,
+        "min_score": 63.5,
+        "auto_discover": False,
+        "max_entry_runup_pct": 0.75,
+    },
     "trade": {
         "buy_amount": 0.0123,
         "buy_slippage": 0.11,
@@ -138,6 +147,14 @@ EXPECTED_FULL = {
     # FULL_CONFIG leaves trade.entry out: "migration" refuses its
     # extreme_fast_mode. G covers the key.
     "entry": "new_launch",
+    "strategy": "universal",
+    "smart_money_wallets_file": None,
+    "smart_money_history_file": "wallet-history.jsonl",
+    "smart_money_refresh_seconds": 91,
+    "smart_money_top": 37,
+    "smart_money_min_score": 63.5,
+    "smart_money_auto_discover": False,
+    "smart_money_max_entry_runup_pct": 0.75,
     "listener_type": "blocks",
     "geyser_endpoint": "geyser.example:443",
     "geyser_api_token": GEYSER_TOKEN,
@@ -201,6 +218,14 @@ MINIMAL_CONFIG = {
 EXPECTED_DEFAULTS = {
     "platform": Platform.PUMP_FUN,
     "entry": "new_launch",
+    "strategy": "universal",
+    "smart_money_wallets_file": None,
+    "smart_money_history_file": None,
+    "smart_money_refresh_seconds": 300.0,
+    "smart_money_top": 100,
+    "smart_money_min_score": 70.0,
+    "smart_money_auto_discover": True,
+    "smart_money_max_entry_runup_pct": 0.5,
     "platform_configs": None,
     "listener_type": "logs",
     "geyser_endpoint": None,
@@ -293,6 +318,27 @@ def check_b_defaults() -> bool:
     for problem in problems:
         print(f"    {problem}")
     return not problems
+
+
+def check_smart_money_runup_validation() -> bool:
+    config = {**FULL_CONFIG, "smart_money": {"max_entry_runup_pct": 0.5}}
+    try:
+        config_loader.validate_config(config)
+    except ValueError as error:
+        print(f"    valid run-up rejected: {error}")
+        return False
+    for value in (-0.01, 10.01, True):
+        invalid = {**config, "smart_money": {"max_entry_runup_pct": value}}
+        try:
+            config_loader.validate_config(invalid)
+        except ValueError as error:
+            if "smart_money.max_entry_runup_pct" not in str(error):
+                print(f"    unexpected validation error for {value}: {error}")
+                return False
+        else:
+            print(f"    invalid run-up {value} was accepted")
+            return False
+    return True
 
 
 def _build_trader(settings: TraderSettings) -> tuple[object, dict]:
@@ -517,6 +563,11 @@ BOOLEANS = (
         {("buyer", "trust_create_event")},
     ),
     (
+        ("smart_money", "auto_discover"),
+        "smart_money_auto_discover",
+        set(),
+    ),
+    (
         ("priority_fees", "enable_dynamic"),
         "enable_dynamic_priority_fee",
         {("fees", "enable_dynamic_fee")},
@@ -662,6 +713,10 @@ def main() -> int:
             check_a_each_key_lands_in_its_field,
         ),
         ("B: a minimal config gets the runner defaults", check_b_defaults),
+        (
+            "smart-money run-up setting has a bounded range",
+            check_smart_money_runup_validation,
+        ),
         (
             "C: each part of the trader gets its settings",
             check_c_parts_get_their_settings,

@@ -13,7 +13,6 @@ from quant.market_data.manager import MarketDataManager
 from quant.portfolio.manager import PortfolioManager
 from quant.risk.manager import RiskManager
 from quant.strategy.base import StrategyManager
-from quant.strategy.sniping import create_sniping_strategy
 
 
 class QuantTradingApp:
@@ -52,13 +51,7 @@ class QuantTradingApp:
         self.engine.register_component(market_data_manager)
         self.engine.register_component(strategy_manager)
 
-        if self.config.strategies:
-            for s in self.config.strategies:
-                if s.name == "sniping":
-                    sniping_config = create_sniping_strategy(s.params)
-                    strategy_manager.register_strategy(
-                        type("SnipingStrategy", (), {})()
-                    )
+        await strategy_manager.start()
 
         await self.engine.start()
 

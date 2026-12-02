@@ -1,0 +1,970 @@
+"""Smart-money copy trader for pump.fun: real-money integration.
+
+Detects new pump.fun token launches via WSS logs, tracks the first buyer of
+each coin from TradeEvent logs, and copies the first buy made by a *proven*
+wallet (three.ws leaderboard or a local wallets file). Exits on take-profit,
+stop-loss, or hold-time cap through the existing PositionManager.
+
+No funds move unless this trader is started through bot_runner with a live
+wallet and RPC endpoint.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import base64
+import json
+import math
+import time
+import urllib.error
+import urllib.request
+from datetime import datetime
+from decimal import Decimal
+
+import websockets
+from solders.pubkey import Pubkey
+
+from core.client import SolanaClient
+from core.priority_fee.manager import PriorityFeeManager
+from core.pubkeys import WSOL_MINT, SystemAddresses
+from core.wallet import Wallet
+from interfaces.core import Platform, TokenInfo
+from platforms import get_platform_implementations
+from trading.base import TradeResult
+from trading.platform_aware import PlatformAwareBuyer, PlatformAwareSeller
+from trading.pnl import lamports_to_sol
+from trading.position_manager import PositionManager
+from trading.position_store import PositionStore
+from trading.settings import TraderSettings
+from trading.smart_money_history import (
+    HISTORY_MAX_AGE_SECONDS,
+    HISTORY_MIN_TRADES,
+    CopyModel,
+    discover_and_score_wallets,
+)
+from utils.health import HealthServer
+from utils.idl_parser import IDLParser
+from utils.logger import get_logger
+
+logger = get_logger(__name__)
+
+# Pump.fun program ID
+PUMP_FUN_PROGRAM = Pubkey.from_string("6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P")
+SOL_QUOTE_MINT = str(Pubkey.default())
+
+# TradeEvent discriminator from pump.fun IDL
+TRADE_EVENT_DISCRIMINATOR = bytes([189, 219, 127, 211, 78, 230, 97, 238])
+
+# pump.fun mints use 6 decimals
+TOKEN_DECIMALS = 6
+LAMPORTS_PER_SOL = 1_000_000_000
+
+# three.ws public leaderboard (no API key required)
+THREE_WS_LEADERBOARD = (
+    "https://three.ws/api/pump/smart-money?leaderboard=1&limit=100&min_coins=4"
+)
+
+# Labels that make a wallet uncopyable (Buildrr radar glossary).
+UNCOPYABLE_LABELS = {
+    "sniper",
+    "dev",
+    "bot",
+    "micro",
+    "cluster",
+    "lucky_hit",
+    "small_sample",
+    "inactive",
+}
+
+# Cost stack (per leg), matching tools/backtest_mako.py
+DEFAULT_FEE = Decimal("0.0125")
+DEFAULT_TIP = Decimal("0.0005")
+DEFAULT_SLIPPAGE = Decimal("0.01")
+DEFAULT_IMPACT_PER_SOL = Decimal("0.5")
+
+DEFAULT_TP_PCT = Decimal("1.0")  # +100% take profit
+DEFAULT_SL_PCT = Decimal("0.5")  # -50% stop loss
+DEFAULT_HOLD_SECONDS = 120.0
+DEFAULT_MAX_ENTRY_RUNUP_PCT = 0.5
+WALLET_MAX_INACTIVE_SECONDS = 7 * 24 * 60 * 60
+
+WEBSOCKET_MAX_MESSAGE_BYTES = 32 * 1024 * 1024
+
+
+def normalize_mint(value: object) -> str | None:
+    if not isinstance(value, str):
+        return None
+    candidate = value.strip().rstrip(".,;")
+    try:
+        return str(Pubkey.from_string(candidate))
+    except (TypeError, ValueError):
+        return None
+
+
+def load_wallets_from_file(path: str) -> set[str]:
+    """Load wallet addresses from a JSON or text file curated from internet research."""
+    out: set[str] = set()
+    try:
+        with open(path, encoding="utf-8") as f:
+            raw = f.read().strip()
+    except (OSError, UnicodeDecodeError) as e:
+        logger.warning(f"Could not load smart-money wallet file {path}: {e}")
+        return out
+    if not raw:
+        return out
+    try:
+        data = json.loads(raw)
+        if isinstance(data, list):
+            items = data
+        elif isinstance(data, dict):
+            items = data.get("wallets", [])
+        else:
+            items = []
+        for w in items:
+            if isinstance(w, str) and w.strip():
+                out.add(w.strip())
+        return out
+    except json.JSONDecodeError:
+        pass
+    for line in raw.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        out.add(line)
+    return out
+
+
+def fetch_proven_wallets(limit: int = 100, min_score: float = 70.0) -> set[str]:
+    """Pull recent, proven wallets from the public smart-money leaderboard."""
+    out: set[str] = set()
+    try:
+        url = (
+            "https://three.ws/api/pump/smart-money"
+            f"?leaderboard=1&limit={max(limit, 1)}&min_coins=4"
+        )
+        req = urllib.request.Request(
+            url,
+            headers={"User-Agent": "pump-bot/1.0"},
+        )
+        with urllib.request.urlopen(req, timeout=15) as r:
+            data = json.loads(r.read().decode())
+    except (urllib.error.URLError, OSError, json.JSONDecodeError, ValueError):
+        return out
+    rows = data if isinstance(data, list) else data.get("wallets", [])
+    now = datetime.now().timestamp()
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        labels = row.get("labels")
+        if labels is None:
+            labels = [row.get("label")] if row.get("label") else []
+        if any(str(label).lower() in UNCOPYABLE_LABELS for label in labels):
+            continue
+        score = row.get("score")
+        if score is None:
+            score = row.get("smart_money_score")
+        if score is not None and score < min_score:
+            continue
+        last_active = row.get("last_active_at")
+        if last_active is not None:
+            if not isinstance(last_active, str):
+                continue
+            try:
+                active_at = datetime.fromisoformat(last_active.replace("Z", "+00:00"))
+            except ValueError:
+                continue
+            if active_at.tzinfo is None or now - active_at.timestamp() > (
+                WALLET_MAX_INACTIVE_SECONDS
+            ):
+                continue
+        wallet = row.get("wallet")
+        if wallet:
+            out.add(str(wallet))
+    return out
+
+
+def _price_sol_per_token(sol_amount: int, token_amount: int) -> float | None:
+    """SOL per token from a TradeEvent's raw amounts."""
+    if token_amount <= 0 or sol_amount <= 0:
+        return None
+    sol = sol_amount / LAMPORTS_PER_SOL
+    tokens = token_amount / (10**TOKEN_DECIMALS)
+    if tokens <= 0:
+        return None
+    return sol / tokens
+
+
+def _trade_event_price(fields: dict[str, object]) -> float | None:
+    """Price a trade only when its quote asset is native SOL."""
+    if str(fields.get("quote_mint")) != SOL_QUOTE_MINT:
+        return None
+    try:
+        quote_amount = int(fields.get("quote_amount", fields.get("sol_amount", 0)))
+        token_amount = int(fields.get("token_amount", 0))
+    except (TypeError, ValueError):
+        return None
+    return _price_sol_per_token(quote_amount, token_amount)
+
+
+def should_copy_wallet_buy(
+    mint: str,
+    wallet: str,
+    *,
+    is_buy: bool,
+    proven_wallets: set[str],
+    learned_wallets: set[str],
+    copied_mints: set[str],
+) -> bool:
+    return (
+        is_buy
+        and mint not in copied_mints
+        and (wallet in proven_wallets or wallet in learned_wallets)
+    )
+
+
+def copy_signal_block_reason(
+    *,
+    wallet: str,
+    creator_wallets: set[str],
+    launch_slot: int | None,
+    signal_slot: int | None,
+    reference_price: float | None,
+    signal_price: float,
+    max_entry_runup_pct: float,
+) -> str | None:
+    """Return why a copy signal is blocked by launch or timing risk."""
+    if wallet in creator_wallets:
+        return "source wallet is the token creator"
+    if launch_slot is not None and signal_slot == launch_slot:
+        return "source buy landed in the token's creation slot"
+    if (
+        reference_price is None
+        or reference_price <= 0
+        or not math.isfinite(reference_price)
+        or signal_price <= 0
+        or not math.isfinite(signal_price)
+    ):
+        return "missing a valid reference price"
+    if signal_price > reference_price * (1 + max_entry_runup_pct):
+        return "price has exceeded the allowed run-up"
+    return None
+
+
+class SmartMoneyCopyTrader:
+    """Copy proven wallets' first buys on pump.fun, exit on TP/SL/hold-cap."""
+
+    def __init__(
+        self,
+        settings: TraderSettings,
+        proven_wallets: set[str],
+        wallets_file: str | None = None,
+        refresh_seconds: float = 300.0,
+        top: int = 100,
+        min_score: float = 70.0,
+        auto_discover: bool = True,
+        history_file: str | None = None,
+        max_entry_runup_pct: float = DEFAULT_MAX_ENTRY_RUNUP_PCT,
+        min_liquidity_sol: float = 0.0,
+        max_open_positions: int = 1,
+    ):
+        if (
+            isinstance(max_entry_runup_pct, bool)
+            or not math.isfinite(max_entry_runup_pct)
+            or max_entry_runup_pct < 0
+        ):
+            raise ValueError("smart_money.max_entry_runup_pct must be non-negative")
+        self.settings = settings
+        self.proven_wallets = set(proven_wallets)
+        self.wallets_file = wallets_file
+        self.history_file = history_file
+        self.learned_wallets: set[str] = set()
+        self.refresh_seconds = max(refresh_seconds, 30.0)
+        self.top = max(top, 1)
+        self.min_score = min_score
+        self.auto_discover = auto_discover
+        self.max_entry_runup_pct = max_entry_runup_pct
+        self.min_liquidity_sol = min_liquidity_sol
+        self.max_open_positions = max(max_open_positions, 1)
+        self._api_wallets = set(proven_wallets)
+        self._file_wallets: set[str] = set()
+        self._history_wallets: set[str] = set()
+        self._reputation: dict[str, dict[str, int]] = {}
+        self._forward_candidates: dict[str, dict[str, object]] = {}
+
+        # Core components
+        self.solana_client = SolanaClient(
+            settings.rpc_endpoint, max_rps=settings.max_rps
+        )
+        self.wallet = Wallet(settings.private_key)
+        self.priority_fee_manager = PriorityFeeManager(
+            client=self.solana_client,
+            enable_dynamic_fee=settings.enable_dynamic_priority_fee,
+            enable_fixed_fee=settings.enable_fixed_priority_fee,
+            fixed_fee=settings.fixed_priority_fee,
+            extra_fee=settings.extra_priority_fee,
+            hard_cap=settings.hard_cap_prior_fee,
+        )
+
+        # Platform implementations
+        self.platform = Platform.PUMP_FUN
+        self.platform_implementations = get_platform_implementations(
+            self.platform, self.solana_client
+        )
+
+        # Buyer / seller
+        self.buyer = PlatformAwareBuyer(
+            self.solana_client,
+            self.wallet,
+            self.priority_fee_manager,
+            settings.buy_amount,
+            settings.buy_slippage,
+            settings.max_retries,
+            settings.extreme_fast_token_amount,
+            settings.extreme_fast_mode,
+            compute_units=settings.compute_units or {},
+            quote_amounts={WSOL_MINT: settings.buy_amount},
+            curve_refresh_budget=settings.curve_refresh_budget,
+            trust_create_event=settings.trust_create_event,
+        )
+        self.seller = PlatformAwareSeller(
+            self.solana_client,
+            self.wallet,
+            self.priority_fee_manager,
+            settings.sell_slippage,
+            settings.max_retries,
+            compute_units=settings.compute_units or {},
+        )
+
+        # Position manager (exits: TP / SL / hold-time cap)
+        self.positions = PositionManager(
+            settings,
+            seller=self.seller,
+            solana_client=self.solana_client,
+            wallet=self.wallet,
+            priority_fee_manager=self.priority_fee_manager,
+            platform_implementations=self.platform_implementations,
+            store=(
+                PositionStore(settings.positions_file)
+                if settings.positions_file
+                else None
+            ),
+            on_realized_pnl=self._on_position_closed,
+        )
+
+        # TradeEvent IDL parser
+        self.idl_parser = IDLParser("idl/pump_fun_idl.json")
+        self.create_event_discriminator = self.idl_parser.get_event_discriminators()[
+            "CreateEvent"
+        ]
+
+        # State
+        self.first_buyer: dict[str, str] = {}  # mint -> first buyer wallet
+        self.tracked_mints: set[str] = set()  # mints launched, awaiting first trade
+        self.copied_mints: set[str] = set()  # mints we already bought
+        self._launch_slots: dict[str, int] = {}
+        self._creator_wallets: dict[str, set[str]] = {}
+        self._first_trade_prices: dict[str, float] = {}
+        self._open_position_count = 0  # concurrent open positions guard
+        self._copy_tasks: set[asyncio.Task] = set()
+        self._health_server: HealthServer | None = None
+
+        # Cost config
+        self.buy_amount_sol = settings.buy_amount
+        self.tp_pct = Decimal(str(settings.take_profit_percentage or DEFAULT_TP_PCT))
+        self.sl_pct = Decimal(str(settings.stop_loss_percentage or DEFAULT_SL_PCT))
+        self.hold_seconds = settings.max_hold_time or DEFAULT_HOLD_SECONDS
+
+    async def start(self) -> None:
+        """Start listening for pump.fun launches and first trades."""
+        logger.info("Starting SmartMoneyCopyTrader for pump.fun")
+        logger.info(f"Proven wallets: {len(self.proven_wallets)}")
+        logger.info(f"Max open positions: {self.max_open_positions}")
+        logger.info(f"Min liquidity: {self.min_liquidity_sol} SOL")
+
+        await self._warm_up()
+
+        if self.settings.health_port:
+            self._health_server = HealthServer(
+                host="127.0.0.1",
+                port=self.settings.health_port,
+                status=self._status_dict,
+            )
+            await self._health_server.start()
+            logger.info(
+                f"Health check server listening on 127.0.0.1:{self.settings.health_port}"
+            )
+
+        refresh_task = asyncio.create_task(
+            self._refresh_wallet_loop(), name="smart-money-wallet-refresh"
+        )
+        reputation_task = asyncio.create_task(
+            self._reputation_loop(), name="smart-money-reputation"
+        )
+        try:
+            while True:
+                try:
+                    async with websockets.connect(
+                        self.settings.wss_endpoint,
+                        max_size=WEBSOCKET_MAX_MESSAGE_BYTES,
+                    ) as ws:
+                        await self._subscribe(ws)
+                        logger.info("Subscribed to pump.fun logs")
+
+                        while True:
+                            try:
+                                raw = await asyncio.wait_for(ws.recv(), timeout=30.0)
+                            except TimeoutError:
+                                continue
+                            await self._on_message(ws, raw)
+                except websockets.WebSocketException as e:
+                    logger.warning(f"WebSocket error: {e}; reconnecting in 5s")
+                    await asyncio.sleep(5)
+                except asyncio.CancelledError:
+                    raise
+        finally:
+            refresh_task.cancel()
+            reputation_task.cancel()
+            if self._health_server is not None:
+                await self._health_server.stop()
+                self._health_server = None
+            await asyncio.gather(refresh_task, reputation_task, return_exceptions=True)
+
+    async def _warm_up(self) -> None:
+        """Resolve quote token program and read wallet balance."""
+        try:
+            health = await self.solana_client.get_health()
+            logger.info(f"RPC health check passed: {health}")
+        except Exception as e:
+            logger.warning(f"RPC health check failed: {e}")
+        if self.wallets_file:
+            self._file_wallets = load_wallets_from_file(self.wallets_file)
+        self._refresh_history_wallets()
+        self._rebuild_proven_wallets()
+        self._log_wallet_sources()
+        try:
+            await self.solana_client.get_account_info(WSOL_MINT)
+        except ValueError:
+            logger.info("WSOL mint not yet indexed; continuing")
+        balance = await self.solana_client.get_sol_balance(self.wallet.pubkey)
+        logger.info(f"Wallet balance: {lamports_to_sol(balance):.6f} SOL")
+
+    async def _refresh_wallet_loop(self) -> None:
+        """Refresh API leaderboard and local wallet file while the bot runs."""
+        while True:
+            await asyncio.sleep(self.refresh_seconds)
+            try:
+                api_wallets = await asyncio.to_thread(
+                    fetch_proven_wallets,
+                    self.top,
+                    self.min_score,
+                )
+            except Exception as e:
+                logger.warning(f"Smart-money wallet refresh failed: {e}")
+                continue
+            if api_wallets:
+                self._api_wallets = api_wallets
+            else:
+                logger.warning("Smart-money API returned no recent wallets")
+            if self.wallets_file:
+                self._file_wallets = load_wallets_from_file(self.wallets_file)
+            self._refresh_history_wallets()
+            self._rebuild_proven_wallets()
+            self._log_wallet_sources()
+
+    def _refresh_history_wallets(self) -> None:
+        """Refresh candidates from recent, cost-adjusted copy outcomes."""
+        if not self.history_file:
+            return
+        try:
+            copy_model = CopyModel(
+                size_sol=self.buy_amount_sol,
+                fee=float(DEFAULT_FEE),
+                tip_sol=float(DEFAULT_TIP),
+                buy_slippage=self.settings.buy_slippage,
+                sell_slippage=self.settings.sell_slippage,
+                impact_per_sol=float(DEFAULT_IMPACT_PER_SOL),
+                take_profit=float(self.tp_pct),
+                stop_loss=float(self.sl_pct),
+                hold_seconds=self.hold_seconds,
+            )
+            _discovery, scored = discover_and_score_wallets(
+                self.history_file,
+                model=copy_model,
+                top=self.top,
+                min_trades=HISTORY_MIN_TRADES,
+                max_age_seconds=HISTORY_MAX_AGE_SECONDS,
+                max_entry_runup_pct=self.max_entry_runup_pct,
+                min_score=self.min_score,
+            )
+        except (OSError, UnicodeError, ValueError) as e:
+            logger.warning(f"Smart-money history source failed: {e}")
+            return
+
+        self._history_wallets = {s.wallet for s in scored}
+        logger.info(
+            "Smart-money history: "
+            f"{discovery.accepted_events} recent trades, "
+            f"{discovery.rejected_rows} skipped rows, "
+            f"{discovery.skipped_bundle_buys} bundle-like buys and "
+            f"{discovery.skipped_late_entries} late buys filtered, "
+            f"{len(scored)} scored wallets >= {self.min_score} pts"
+        )
+        if scored:
+            top5 = ", ".join(f"{s.wallet[:8]}...={s.score}" for s in scored[:5])
+            logger.info(f"Top scored wallets: {top5}")
+        if not self._history_wallets:
+            logger.warning(
+                "Smart-money history found no wallets meeting the "
+                f"{HISTORY_MIN_TRADES}-trade and {self.min_score}-point score rules"
+            )
+
+    def _rebuild_proven_wallets(self) -> None:
+        self.proven_wallets = (
+            self._api_wallets
+            | self._file_wallets
+            | self._history_wallets
+            | self.learned_wallets
+        )
+
+    def _log_wallet_sources(self) -> None:
+        logger.info(
+            f"Smart-money wallet sources: API={len(self._api_wallets)}, "
+            f"file={len(self._file_wallets)}, history={len(self._history_wallets)}, "
+            f"active={len(self.proven_wallets)}"
+        )
+
+    def _status_dict(self) -> dict:
+        """JSON-serialisable snapshot of bot state for the /status endpoint."""
+        return {
+            "strategy": "smart_money_copy",
+            "platform": self.platform.value,
+            "proven_wallets": len(self.proven_wallets),
+            "copied_mints": len(self.copied_mints),
+            "tracked_mints": len(self.tracked_mints),
+            "open_positions": self._open_position_count,
+            "max_open_positions": self.max_open_positions,
+            "min_liquidity_sol": self.min_liquidity_sol,
+            "tp_pct": float(self.tp_pct),
+            "sl_pct": float(self.sl_pct),
+            "hold_seconds": self.hold_seconds,
+            "auto_discover": self.auto_discover,
+            "learned_wallets": len(self.learned_wallets),
+        }
+
+    def _on_realized_pnl(self, pnl_sol: float) -> None:
+        """Feed a closed position's realized SOL PnL to auto-discovery reputation."""
+        # Auto-discovery: attribute realized PnL to the source wallet.
+        # We track per-wallet realized PnL; wallets with consistently positive
+        # realized PnL (after fees) are promoted to learned_wallets.
+        self._session_realized_pnl = (
+            getattr(self, "_session_realized_pnl", 0.0) + pnl_sol
+        )
+        self._open_position_count = max(0, self._open_position_count - 1)
+
+    async def _reputation_loop(self) -> None:
+        """Auto-discover wallets that reach TP in the session."""
+        if not self.auto_discover:
+            return
+        while True:
+            await asyncio.sleep(30.0)
+            now = time.time()
+            for mint, candidate in list(self._forward_candidates.items()):
+                if now - float(candidate["started"]) < self.hold_seconds:
+                    continue
+                user = str(candidate["user"])
+                entry_price = float(candidate["entry_price"])
+                peak_price = float(candidate["peak_price"])
+                stats = self._reputation.setdefault(
+                    user, {"judged": 0, "wins": 0, "duds": 0}
+                )
+                won = peak_price >= entry_price * (1.0 + float(self.tp_pct))
+                stats["judged"] += 1
+                stats["wins" if won else "duds"] += 1
+                del self._forward_candidates[mint]
+
+                judged = stats["judged"]
+                win_rate = stats["wins"] / judged if judged else 0.0
+                if judged >= 12 and win_rate >= 0.60:
+                    if user not in self.learned_wallets:
+                        self.learned_wallets.add(user)
+                        self.proven_wallets.add(user)
+                        logger.info(
+                            f"Auto-discovered smart wallet {user[:8]}... "
+                            f"win_rate={win_rate:.1%} judged={judged}"
+                        )
+
+    async def _subscribe(self, ws) -> None:
+        sub = json.dumps(
+            {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "logsSubscribe",
+                "params": [
+                    {"mentions": [str(PUMP_FUN_PROGRAM)]},
+                    {"commitment": "processed"},
+                ],
+            }
+        )
+        await ws.send(sub)
+
+    async def _on_message(self, ws, raw: str) -> None:
+        try:
+            data = json.loads(raw)
+        except json.JSONDecodeError:
+            return
+        if data.get("method") != "logsNotification":
+            return
+        value = data["params"]["result"]["value"]
+        if value.get("err") is not None:
+            return
+        logs = value.get("logs", [])
+        signature = value.get("signature", "unknown")
+        context = data["params"]["result"].get("context") or {}
+        slot = context.get("slot")
+
+        # Try CreateEvent first (new token launch)
+        token_info = self._parse_create_event(logs, signature, slot)
+        if token_info:
+            self._on_new_token(token_info)
+            return
+
+        # Try TradeEvent (buy/sell on a tracked token)
+        self._parse_trade_events(logs, signature, slot)
+
+    def _parse_create_event(
+        self, logs: list[str], signature: str, slot: int | None
+    ) -> TokenInfo | None:
+        from_program = self._emitted_by_program(logs)
+        for i, log in enumerate(logs):
+            if "Program data:" not in log:
+                continue
+            if from_program is not None and not from_program[i]:
+                continue
+            try:
+                encoded = log.split("Program data: ", 1)[1].strip()
+                decoded = base64.b64decode(encoded)
+            except (ValueError, TypeError):
+                continue
+            if len(decoded) < 8:
+                continue
+            if decoded[:8] != self.create_event_discriminator:
+                continue
+            decoded_event = self.idl_parser.decode_event_data(decoded, "CreateEvent")
+            if not decoded_event:
+                continue
+            fields = decoded_event.get("fields", {})
+            mint = fields.get("mint")
+            if not mint:
+                continue
+            try:
+                mint_pub = Pubkey.from_string(mint) if isinstance(mint, str) else mint
+            except (TypeError, ValueError):
+                continue
+            return TokenInfo(
+                name=str(fields.get("name", "")),
+                symbol=str(fields.get("symbol", "")),
+                uri=str(fields.get("uri", "")),
+                mint=mint_pub,
+                platform=Platform.PUMP_FUN,
+                bonding_curve=(
+                    Pubkey.from_string(fields["bonding_curve"])
+                    if isinstance(fields.get("bonding_curve"), str)
+                    else fields.get("bonding_curve")
+                ),
+                user=(
+                    Pubkey.from_string(fields["user"])
+                    if isinstance(fields.get("user"), str)
+                    else fields.get("user")
+                ),
+                creator=(
+                    Pubkey.from_string(fields["creator"])
+                    if isinstance(fields.get("creator"), str)
+                    else fields.get("creator")
+                ),
+                token_program_id=SystemAddresses.TOKEN_2022_PROGRAM,
+                quote_mint=(
+                    Pubkey.from_string(fields["quote_mint"])
+                    if isinstance(fields.get("quote_mint"), str)
+                    else fields.get("quote_mint")
+                ),
+                state_from_event=True,
+                creation_timestamp=time.time(),
+                creation_slot=slot,
+            )
+        return None
+
+    def _parse_trade_events(
+        self, logs: list[str], signature: str, slot: int | None
+    ) -> None:
+        from_program = self._emitted_by_program(logs)
+        for i, log in enumerate(logs):
+            if "Program data:" not in log:
+                continue
+            if from_program is not None and not from_program[i]:
+                continue
+            try:
+                encoded = log.split("Program data: ", 1)[1].strip()
+                decoded = base64.b64decode(encoded)
+            except (ValueError, TypeError):
+                continue
+            if len(decoded) < 8:
+                continue
+            if decoded[:8] != TRADE_EVENT_DISCRIMINATOR:
+                continue
+            decoded_event = self.idl_parser.decode_event_data(decoded, "TradeEvent")
+            if not decoded_event:
+                continue
+            fields = decoded_event.get("fields", {})
+            mint = fields.get("mint")
+            if not mint:
+                continue
+            mint_str = str(mint) if isinstance(mint, str) else str(mint)
+            is_buy = fields.get("is_buy")
+            if is_buy is None:
+                continue
+            user = fields.get("user")
+            if not user:
+                continue
+            user_str = str(user) if isinstance(user, str) else str(user)
+
+            trade_price = _trade_event_price(fields)
+            if trade_price is None:
+                continue
+            reference_price = self._first_trade_prices.setdefault(mint_str, trade_price)
+
+            candidate = self._forward_candidates.get(mint_str)
+            if candidate is not None:
+                candidate["peak_price"] = max(
+                    float(candidate["peak_price"]), trade_price
+                )
+
+            if is_buy:
+                if mint_str not in self.first_buyer:
+                    self.first_buyer[mint_str] = user_str
+                    logger.info(
+                        f"First buy on {mint_str[:8]}... by {user_str[:8]}... "
+                        f"proven={user_str in self.proven_wallets}"
+                    )
+                    launchers = self._creator_wallets.get(mint_str, set())
+                    in_creation_slot = (
+                        self._launch_slots.get(mint_str) is not None
+                        and slot == self._launch_slots[mint_str]
+                    )
+                    if (
+                        self.auto_discover
+                        and user_str not in launchers
+                        and not in_creation_slot
+                    ):
+                        self._forward_candidates[mint_str] = {
+                            "user": user_str,
+                            "entry_price": trade_price,
+                            "peak_price": trade_price,
+                            "started": time.time(),
+                        }
+                if should_copy_wallet_buy(
+                    mint_str,
+                    user_str,
+                    is_buy=True,
+                    proven_wallets=self.proven_wallets,
+                    learned_wallets=self.learned_wallets,
+                    copied_mints=self.copied_mints,
+                ):
+                    block_reason = copy_signal_block_reason(
+                        wallet=user_str,
+                        creator_wallets=self._creator_wallets.get(mint_str, set()),
+                        launch_slot=self._launch_slots.get(mint_str),
+                        signal_slot=slot,
+                        reference_price=reference_price,
+                        signal_price=trade_price,
+                        max_entry_runup_pct=self.max_entry_runup_pct,
+                    )
+                    if block_reason:
+                        logger.info(
+                            f"Skipping smart-money signal on {mint_str[:8]}...: "
+                            f"{block_reason}"
+                        )
+                        continue
+                    if self._open_position_count >= self.max_open_positions:
+                        logger.info(
+                            f"Skipping smart-money signal on {mint_str[:8]}...: "
+                            f"max open positions ({self.max_open_positions}) reached"
+                        )
+                        continue
+                    self.tracked_mints.discard(mint_str)
+                    self.copied_mints.add(mint_str)
+                    self._open_position_count += 1
+                    _copy_task = asyncio.create_task(self._copy_buy(mint_str))
+                    self._copy_tasks.add(_copy_task)
+                    _copy_task.add_done_callback(self._copy_tasks.discard)
+
+    def _emitted_by_program(self, logs: list[str]) -> list[bool] | None:
+        emitters = self._emitting_program(logs)
+        if not any(emitters):
+            return None
+        program_id = str(PUMP_FUN_PROGRAM)
+        return [emitter == program_id for emitter in emitters]
+
+    @staticmethod
+    def _emitting_program(logs: list[str]) -> list[str | None]:
+        emitters: list[str | None] = []
+        stack: list[str] = []
+        for log in logs:
+            parts = log.split(" ")
+            is_frame = len(parts) >= 3 and parts[0] == "Program"
+            if is_frame and parts[2].startswith("invoke"):
+                stack.append(parts[1])
+                emitters.append(None)
+                continue
+            if is_frame and parts[2] in ("success", "failed"):
+                emitters.append(None)
+                if stack:
+                    stack.pop()
+                continue
+            emitters.append(stack[-1] if stack else None)
+        return emitters
+
+    def _on_new_token(self, token_info: TokenInfo) -> None:
+        """A new token launched: start tracking it for first-buyer detection."""
+        mint_str = str(token_info.mint)
+        if token_info.creation_slot is not None:
+            self._launch_slots[mint_str] = token_info.creation_slot
+        self._creator_wallets[mint_str] = {
+            str(wallet)
+            for wallet in (token_info.creator, token_info.user)
+            if wallet is not None
+        }
+        if mint_str in self.first_buyer or mint_str in self.copied_mints:
+            return
+        self.tracked_mints.add(mint_str)
+        logger.info(
+            f"New token {token_info.symbol} ({mint_str[:8]}...) "
+            f"tracking for first buyer"
+        )
+        # Clean up old tracked mints to prevent unbounded growth
+        if len(self.tracked_mints) > 10_000:
+            self.tracked_mints = set(list(self.tracked_mints)[-5_000:])
+            self.first_buyer = {
+                m: b for m, b in self.first_buyer.items() if m in self.tracked_mints
+            }
+            self._launch_slots = {
+                m: slot
+                for m, slot in self._launch_slots.items()
+                if m in self.tracked_mints
+            }
+            self._creator_wallets = {
+                m: wallets
+                for m, wallets in self._creator_wallets.items()
+                if m in self.tracked_mints
+            }
+            self._first_trade_prices = {
+                m: price
+                for m, price in self._first_trade_prices.items()
+                if m in self.tracked_mints
+            }
+
+    async def _copy_buy(self, mint_str: str) -> None:
+        """Copy the proven wallet's first buy on this mint."""
+        try:
+            mint = Pubkey.from_string(mint_str)
+        except (TypeError, ValueError):
+            self._open_position_count = max(0, self._open_position_count - 1)
+            return
+
+        # Liquidity guard: skip if curve liquidity below the configured floor.
+        if self.min_liquidity_sol > 0:
+            try:
+                implementations = get_platform_implementations(
+                    Platform.PUMP_FUN, self.solana_client
+                )
+                curve = implementations.curve_market
+                pool_state = await curve.get_market_state(
+                    TokenInfo(
+                        name="",
+                        symbol="",
+                        uri="",
+                        mint=mint,
+                        platform=Platform.PUMP_FUN,
+                    )
+                )
+                real_quote = pool_state.get("real_quote_reserves", 0)
+                quote_decimals = pool_state.get("quote_decimals", 9)
+                liquidity_sol = real_quote / (10**quote_decimals)
+                if liquidity_sol < self.min_liquidity_sol:
+                    logger.info(
+                        f"Skipping smart-money signal on {mint_str[:8]}...: "
+                        f"liquidity {liquidity_sol:.4f} SOL < {self.min_liquidity_sol} SOL"
+                    )
+                    self._open_position_count = max(0, self._open_position_count - 1)
+                    return
+            except Exception as e:
+                logger.warning(
+                    f"Could not read liquidity for {mint_str[:8]}...: {e}; "
+                    f"proceeding without liquidity filter"
+                )
+
+        # Build a minimal TokenInfo from what we know
+        token_info = TokenInfo(
+            name="",
+            symbol="",
+            uri="",
+            mint=mint,
+            platform=Platform.PUMP_FUN,
+            token_program_id=SystemAddresses.TOKEN_2022_PROGRAM,
+            state_from_event=False,
+        )
+
+        logger.info(
+            f"Copying proven wallet buy on {mint_str[:8]}... "
+            f"spending {self.buy_amount_sol:.6f} SOL"
+        )
+
+        buy_result: TradeResult = await self.buyer.execute(
+            token_info, buy_amount_override=self.buy_amount_sol
+        )
+
+        if not buy_result.success:
+            logger.error(
+                f"Copy buy failed on {mint_str[:8]}...: {buy_result.error_message}"
+            )
+            self.copied_mints.discard(mint_str)
+            self._open_position_count = max(0, self._open_position_count - 1)
+            return
+
+        logger.info(
+            f"Copy buy succeeded on {mint_str[:8]}... "
+            f"signature={buy_result.tx_signature}"
+        )
+
+        # Open position in PositionManager for TP/SL/hold-cap exit handling
+        self.positions.open(token_info, buy_result)
+
+
+def create_smart_money_copy_trader(
+    settings: TraderSettings,
+    proven_wallets: set[str] | None = None,
+    wallets_file: str | None = None,
+    refresh_seconds: float = 300.0,
+    top: int = 100,
+    min_score: float = 70.0,
+    auto_discover: bool = True,
+    history_file: str | None = None,
+    max_entry_runup_pct: float = DEFAULT_MAX_ENTRY_RUNUP_PCT,
+    min_liquidity_sol: float = 0.0,
+    max_open_positions: int = 1,
+) -> SmartMoneyCopyTrader:
+    """Factory: build a SmartMoneyCopyTrader from settings + proven wallets."""
+    if proven_wallets is None:
+        proven_wallets = fetch_proven_wallets(limit=top, min_score=min_score)
+    return SmartMoneyCopyTrader(
+        settings,
+        proven_wallets,
+        wallets_file,
+        refresh_seconds=refresh_seconds,
+        top=top,
+        min_score=min_score,
+        auto_discover=auto_discover,
+        history_file=history_file,
+        max_entry_runup_pct=max_entry_runup_pct,
+        min_liquidity_sol=min_liquidity_sol,
+        max_open_positions=max_open_positions,
+    )

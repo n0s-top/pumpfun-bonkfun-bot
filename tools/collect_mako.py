@@ -1,27 +1,25 @@
 #!/usr/bin/env python3
-"""Collect real pump.fun trades to Mako JSONL using the project's IDL decoder.
-
-Unlike the regex-based collectors, this decodes the on-chain TradeEvent from
-each transaction's "Program data:" log lines with the vendored pump.fun IDL, so
-`mint`, `price` (SOL per token) and `txType` are the values the program emitted.
+"""Collect SOL-quoted pump.fun trades from the free public Solana WebSocket.
 
 Usage:
-    uv run tools/collect_mako.py --hours 8 --output rec_overnight.jsonl
+    uv run tools/collect_mako.py --hours 8 --output rec_free.jsonl
 """
 
 from __future__ import annotations
 
 import argparse
 import asyncio
+import base64
+import binascii
 import json
-import os
+import math
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any, Protocol, TextIO
 
 import websockets
-from dotenv import load_dotenv
 from solders.pubkey import Pubkey
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -29,142 +27,281 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from utils.idl_parser import IDLParser  # noqa: E402
 
-load_dotenv()
-
-WSS_ENDPOINT = os.environ.get("SOLANA_NODE_WSS_ENDPOINT")
+DEFAULT_WSS_ENDPOINT = "wss://api.mainnet-beta.solana.com"
 PUMP_PROGRAM = Pubkey.from_string("6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P")
+SOL_QUOTE_MINT = str(Pubkey.default())
 WEBSOCKET_MAX_MESSAGE_BYTES = 32 * 1024 * 1024
-
-# pump.fun mints use 6 decimals; the raw sol/token ratio scaled by 1e-3 gives
-# SOL per token. A constant per-mint scale keeps TP/SL fractions exact.
-TOKEN_DECIMALS = 6
 LAMPORTS_PER_SOL = 1_000_000_000
+TOKEN_DECIMALS = 6
 
 
-def _price_sol_per_token(sol_amount: int, token_amount: int) -> float | None:
-    """SOL per token from a TradeEvent's raw amounts, or None if unusable."""
-    if token_amount <= 0 or sol_amount < 0:
+class _WebSocket(Protocol):
+    async def send(self, message: str) -> None: ...
+
+    async def recv(self) -> str | bytes: ...
+
+
+def _price_sol_per_token(quote_amount: int, token_amount: int) -> float | None:
+    """Convert raw SOL lamports and six-decimal token units to SOL per token."""
+    if quote_amount <= 0 or token_amount <= 0:
         return None
-    sol = sol_amount / LAMPORTS_PER_SOL
+    sol = quote_amount / LAMPORTS_PER_SOL
     tokens = token_amount / (10**TOKEN_DECIMALS)
-    if tokens <= 0:
+    price = sol / tokens
+    return price if math.isfinite(price) and price > 0 else None
+
+
+def _trade_record(
+    fields: dict[str, Any], signature: str, slot: int
+) -> dict[str, Any] | None:
+    """Normalize one decoded TradeEvent, accepting only SOL-quoted coins."""
+    mint = fields.get("mint")
+    user = fields.get("user")
+    quote_mint = fields.get("quote_mint")
+    is_buy = fields.get("is_buy")
+    if (
+        not mint
+        or not user
+        or not isinstance(is_buy, bool)
+        or str(quote_mint) != SOL_QUOTE_MINT
+    ):
         return None
-    return sol / tokens
+
+    try:
+        mint = str(Pubkey.from_string(str(mint)))
+        user = str(Pubkey.from_string(str(user)))
+        quote_amount = int(fields.get("quote_amount", fields.get("sol_amount", 0)))
+        token_amount = int(fields["token_amount"])
+        chain_timestamp = int(fields["timestamp"])
+        price = _price_sol_per_token(quote_amount, token_amount)
+        if price is None:
+            return None
+        timestamp = datetime.fromtimestamp(chain_timestamp, UTC).isoformat()
+        real_quote_reserves = fields.get(
+            "real_quote_reserves", fields.get("real_sol_reserves")
+        )
+        real_token_reserves = fields.get("real_token_reserves")
+        if real_quote_reserves is not None:
+            real_quote_reserves = int(real_quote_reserves)
+        if real_token_reserves is not None:
+            real_token_reserves = int(real_token_reserves)
+    except (KeyError, TypeError, ValueError, OverflowError, OSError):
+        return None
+
+    event: dict[str, Any] = {
+        "mint": mint,
+        "user": user,
+        "price": price,
+        "txType": "buy" if is_buy else "sell",
+        "timestamp": timestamp,
+        "quote_mint": quote_mint,
+        "quote_amount": quote_amount,
+        "token_amount": token_amount,
+        "signature": signature,
+        "slot": slot,
+    }
+    if real_quote_reserves is not None:
+        event["real_sol_reserves"] = real_quote_reserves
+    if real_token_reserves is not None:
+        event["real_token_reserves"] = real_token_reserves
+
+    return {"type": "token_trade", "event": event}
 
 
-def _trade_from_logs(idl: IDLParser, logs: list[str]) -> dict | None:
-    """Decode the first pump.fun TradeEvent in a transaction's log lines."""
+def _trade_records_from_logs(
+    idl: IDLParser,
+    logs: list[str],
+    signature: str,
+    slot: int,
+) -> tuple[list[dict[str, Any]], int]:
+    """Decode all TradeEvents in logs; return records and non-SOL event count."""
+    records: list[dict[str, Any]] = []
+    non_sol_events = 0
     for log in logs:
         if not log.startswith("Program data: "):
             continue
         try:
-            import base64
-
-            data = base64.b64decode(log.split("Program data: ", 1)[1].strip())
-        except (ValueError, TypeError):
+            data = base64.b64decode(
+                log.removeprefix("Program data: ").strip(), validate=True
+            )
+        except (binascii.Error, ValueError):
             continue
         decoded = idl.decode_event_data(data, "TradeEvent")
         if not decoded:
             continue
         fields = decoded.get("fields", {})
-        is_buy = fields.get("is_buy")
-        if is_buy is None:
+        quote_mint = fields.get("quote_mint")
+        if quote_mint is not None and str(quote_mint) != SOL_QUOTE_MINT:
+            non_sol_events += 1
             continue
-        mint = fields.get("mint")
-        price = _price_sol_per_token(
-            int(fields.get("sol_amount", 0)), int(fields.get("token_amount", 0))
+        record = _trade_record(fields, signature, slot)
+        if record is not None:
+            records.append(record)
+    return records, non_sol_events
+
+
+def _notification_records(
+    idl: IDLParser, result: dict[str, Any]
+) -> tuple[list[dict[str, Any]], int]:
+    """Ignore failed transactions and decode a logsSubscribe notification."""
+    value = result.get("value", {})
+    context = result.get("context", {})
+    if not isinstance(value, dict) or not isinstance(context, dict):
+        return [], 0
+    if value.get("err") is not None:
+        return [], 0
+    logs = value.get("logs")
+    signature = value.get("signature")
+    slot = context.get("slot")
+    if (
+        not isinstance(logs, list)
+        or not all(isinstance(log, str) for log in logs)
+        or not isinstance(signature, str)
+        or not isinstance(slot, int)
+    ):
+        return [], 0
+    return _trade_records_from_logs(idl, logs, signature, slot)
+
+
+def _consume_notification(
+    idl: IDLParser,
+    data: object,
+    file: TextIO,
+    seen_signatures: set[str],
+) -> tuple[int, int, int]:
+    """Write one notification and return written, non-SOL, and failed counts."""
+    written = non_sol_count = failed_count = 0
+    if not isinstance(data, dict) or data.get("method") != "logsNotification":
+        return written, non_sol_count, failed_count
+    params = data.get("params", {})
+    if isinstance(params, dict):
+        result = params.get("result", {})
+        if isinstance(result, dict):
+            value = result.get("value", {})
+            if isinstance(value, dict):
+                if value.get("err") is not None:
+                    failed_count = 1
+                else:
+                    records, non_sol_count = _notification_records(idl, result)
+                    signature = value.get("signature")
+                    if (
+                        records
+                        and isinstance(signature, str)
+                        and signature not in seen_signatures
+                    ):
+                        seen_signatures.add(signature)
+                        for record in records:
+                            file.write(json.dumps(record) + "\n")
+                        file.flush()
+                        written = len(records)
+    return written, non_sol_count, failed_count
+
+
+async def _collect_connection(
+    ws: _WebSocket,
+    idl: IDLParser,
+    file: TextIO,
+    end_time: float,
+    seen_signatures: set[str],
+) -> tuple[int, int, int]:
+    """Subscribe and collect from one public WebSocket connection."""
+    await ws.send(
+        json.dumps(
+            {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "logsSubscribe",
+                "params": [
+                    {"mentions": [str(PUMP_PROGRAM)]},
+                    {"commitment": "confirmed"},
+                ],
+            }
         )
-        if not mint or price is None or price <= 0:
+    )
+    print("Subscribed to pump.fun logs.")
+    total = ignored_non_sol = failed_transactions = 0
+    while time.monotonic() < end_time:
+        timeout = min(30.0, end_time - time.monotonic())
+        try:
+            raw = await asyncio.wait_for(ws.recv(), timeout=timeout)
+        except TimeoutError:
             continue
-        event = {
-            "mint": str(mint),
-            "price": price,
-            "txType": "buy" if is_buy else "sell",
-            "timestamp": datetime.now(timezone.utc).isoformat(),
-        }
-        # user + real reserves let a reputation graph and a constant-product
-        # impact model be built offline; both are absent from price-only files.
-        user = fields.get("user")
-        if user is not None:
-            event["user"] = str(user)
-        real_sol = fields.get("real_sol_reserves")
-        real_tok = fields.get("real_token_reserves")
-        if real_sol is not None and real_tok is not None:
-            event["real_sol_reserves"] = int(real_sol)
-            event["real_token_reserves"] = int(real_tok)
-        return {"type": "token_trade", "event": event}
-    return None
+        try:
+            data = json.loads(raw)
+        except (json.JSONDecodeError, TypeError):
+            continue
+        if isinstance(data, dict) and data.get("error"):
+            print("Public RPC rejected the WebSocket subscription.")
+            raise RuntimeError
+        written, non_sol, failed = _consume_notification(
+            idl, data, file, seen_signatures
+        )
+        total += written
+        ignored_non_sol += non_sol
+        failed_transactions += failed
+        if written and total % 25 < written:
+            print(
+                f"Collected {total} trades; ignored non-SOL trades: {ignored_non_sol}."
+            )
+    return total, ignored_non_sol, failed_transactions
 
 
 async def collect(output_file: str, hours: float) -> int:
-    """Subscribe to pump.fun logs and append decoded trades for `hours`."""
-    if not WSS_ENDPOINT:
-        print("ERROR: SOLANA_NODE_WSS_ENDPOINT not set in .env")
-        return 0
+    """Append decoded SOL-paired trades for a bounded live collection window."""
+    if not math.isfinite(hours) or hours <= 0:
+        raise ValueError(hours)
 
     idl = IDLParser(str(ROOT / "idl" / "pump_fun_idl.json"))
-    end_time = time.time() + hours * 3600
-    total = 0
-    Path(output_file).parent.mkdir(parents=True, exist_ok=True)
+    end_time = time.monotonic() + hours * 3600
+    total = ignored_non_sol = failed_transactions = 0
+    seen_signatures: set[str] = set()
+    output = Path(output_file)
+    output.parent.mkdir(parents=True, exist_ok=True)
 
-    print(f"[{datetime.now()}] Collecting {hours}h -> {output_file}")
-    while time.time() < end_time:
-        try:
-            async with websockets.connect(
-                WSS_ENDPOINT, max_size=WEBSOCKET_MAX_MESSAGE_BYTES
-            ) as ws:
-                sub = json.dumps(
-                    {
-                        "jsonrpc": "2.0",
-                        "id": 1,
-                        "method": "logsSubscribe",
-                        "params": [
-                            {"mentions": [str(PUMP_PROGRAM)]},
-                            {"commitment": "confirmed"},
-                        ],
-                    }
+    print(f"Collecting {hours:g}h from the free public Solana WebSocket.")
+    print(f"Writing SOL-quoted trades to {output_file}")
+    with output.open("a", encoding="utf-8") as file:
+        while time.monotonic() < end_time:
+            try:
+                async with websockets.connect(
+                    DEFAULT_WSS_ENDPOINT,
+                    max_size=WEBSOCKET_MAX_MESSAGE_BYTES,
+                ) as ws:
+                    counts = await _collect_connection(
+                        ws, idl, file, end_time, seen_signatures
+                    )
+                    total += counts[0]
+                    ignored_non_sol += counts[1]
+                    failed_transactions += counts[2]
+            except (websockets.WebSocketException, OSError) as exc:
+                print(
+                    f"Public WebSocket connection failed ({type(exc).__name__}); retrying."
                 )
-                await ws.send(sub)
-                print(f"[{datetime.now()}] Subscribed via logsSubscribe")
+            if time.monotonic() < end_time:
+                await asyncio.sleep(min(5.0, end_time - time.monotonic()))
 
-                with open(output_file, "a", encoding="utf-8") as f:
-                    while time.time() < end_time:
-                        try:
-                            raw = await asyncio.wait_for(ws.recv(), timeout=30.0)
-                        except asyncio.TimeoutError:
-                            continue
-                        data = json.loads(raw)
-                        if data.get("method") != "logsNotification":
-                            continue
-                        logs = data["params"]["result"]["value"]["logs"]
-                        rec = _trade_from_logs(idl, logs)
-                        if rec is None:
-                            continue
-                        f.write(json.dumps(rec) + "\n")
-                        f.flush()
-                        total += 1
-                        if total % 25 == 0:
-                            left = (end_time - time.time()) / 3600
-                            print(
-                                f"[{datetime.now()}] trades={total} remaining={left:.1f}h"
-                            )
-        except (websockets.WebSocketException, OSError) as e:
-            print(f"[{datetime.now()}] connection error: {e}; reconnecting in 5s")
-            await asyncio.sleep(5)
-
-    print(f"[{datetime.now()}] Done. trades={total}")
+    print(
+        f"Finished: {total} trades saved; {ignored_non_sol} non-SOL trades "
+        f"and {failed_transactions} failed transactions skipped."
+    )
     return total
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(
-        description="Collect real pump.fun trades (Mako JSONL)"
+    parser = argparse.ArgumentParser(
+        description="Collect free live SOL-quoted pump.fun trades to Mako JSONL"
     )
-    ap.add_argument("--hours", type=float, default=8.0)
-    ap.add_argument("--output", "-o", default="rec_overnight.jsonl")
-    args = ap.parse_args()
-    total = asyncio.run(collect(args.output, args.hours))
-    return 0 if total > 0 else 1
+    parser.add_argument("--hours", type=float, default=8.0)
+    parser.add_argument(
+        "--output",
+        "-o",
+        default=f"rec_free_{datetime.now(UTC).strftime('%Y%m%d')}.jsonl",
+    )
+    args = parser.parse_args()
+    if not math.isfinite(args.hours) or args.hours <= 0:
+        parser.error("--hours must be a positive finite number")
+    asyncio.run(collect(args.output, args.hours))
+    return 0
 
 
 if __name__ == "__main__":

@@ -56,6 +56,7 @@ from trading.position_manager import PositionManager
 from trading.position_store import PositionStore
 from trading.risk_engine import RiskEngine
 from trading.settings import TraderSettings, entry_error
+from utils.health import HealthServer
 from utils.logger import get_logger
 
 # Try to use uvloop on Unix or winloop on Windows for better performance
@@ -314,6 +315,7 @@ class UniversalTrader:
             position_size_equity_pct=settings.position_size_equity_pct,
         )
         self._session_realized_sol = 0.0
+        self._health_server: HealthServer | None = None
 
         # State tracking
         self.traded_mints: set[Pubkey] = set()
@@ -379,6 +381,17 @@ class UniversalTrader:
 
         await self._warm_up()
 
+        if self.settings.health_port:
+            self._health_server = HealthServer(
+                host="127.0.0.1",
+                port=self.settings.health_port,
+                status=self._status_dict,
+            )
+            await self._health_server.start()
+            logger.info(
+                f"Health check server listening on 0.0.0.0:{self.settings.health_port}"
+            )
+
         try:
             for token_info in await positions.resume():
                 self._track_traded(token_info)
@@ -424,6 +437,9 @@ class UniversalTrader:
         finally:
             if self._balance_read is not None:
                 self._balance_read.cancel()
+            if self._health_server is not None:
+                await self._health_server.stop()
+                self._health_server = None
             # Shutdown or an error: stop what is still open and wait for each
             # position task to end, so cleanup never races a sell.
             await positions.stop()
@@ -518,6 +534,29 @@ class UniversalTrader:
             )
         except Exception:  # a summary must never fail a shutdown
             logger.exception("Could not report the session summary")
+
+    def _status_dict(self) -> dict:
+        """JSON-serialisable snapshot of bot state for the /status endpoint.
+
+        No secrets: endpoints, keys and tokens are deliberately excluded.
+        """
+        positions = self.positions
+        store = positions.store
+        return {
+            "platform": self.platform.value,
+            "entry": self.entry,
+            "listener": self.settings.listener_type,
+            "extreme_fast_mode": self.extreme_fast_mode,
+            "yolo_mode": self.yolo_mode,
+            "marry_mode": positions.marry_mode,
+            "exit_strategy": positions.exit_strategy,
+            "max_open_positions": positions.max_open_positions,
+            "positions_open": positions.open_count,
+            "positions_held": len(store.held_mints()) if store else 0,
+            "positions_pending": len(store.pending_mints()) if store else 0,
+            "session_realized_sol": round(self._session_realized_sol, 6),
+            "stopped_on_error": self.stopped_on_error,
+        }
 
     async def _cleanup_without_interruption(self) -> None:
         """Run cleanup to completion even though shutdown arrives as a cancellation.

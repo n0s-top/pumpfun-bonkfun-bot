@@ -1,0 +1,68 @@
+# Hand-picked proven smart-money wallet addresses for pump.fun copy trading.
+# One Solana address per line. Lines starting with '#' are comments.
+# Source: copypumpfun.com 7-day realised-PnL leaderboard (snapshot 2026-12-02).
+# These are the 25 highest realised-PnL wallets over 7d; verify before risking funds.
+
+# 01 badabeep  +$78,336 (1,082 SOL) 7d
+HJvA1AuetuTPYdeEqntxroXWjw8iTBwx1Ly5w6UsJxXp
+# 02 Bagora  +$42,198 (583 SOL) 7d
+2NA3p8Dvo8qWzYyJ7rwTaVZD66EH2eq2NSyFCScsbhHW
+# 03 AV7  +$39,679 (549 SOL) 7d
+AV7PjXHL5JXZ1YoYRoN9Dsstg1x2UciBupMCXcJP8gUz
+# 04 cupsey  +$35,501 (491 SOL) 7d
+6DQAGJT7VZPVBsuG4kn3AvpyHCEi7B2RFFvMZdbqQqqP
+# 05 Gladey  +$34,078 (471 SOL) 7d
+GeUnv1jmtviRbR7Gu1JnXSGkUMUgFVBHuEVQVpTaUX1W
+# 06 Tarzan  +$31,209 (431 SOL) 7d
+ZK9wkZYz5fk8XyqZPEV87V2tDz1B8HWAd6M4P1DT1dT
+# 07 baobaoo  +$30,777 (425 SOL) 7d
+4n6XhGZV4itbUwg6yU7xWTqmtH3mzAuQBBD7KK8LFn5s
+# 08 RichardStark  +$30,330 (419 SOL) 7d
+7hLQpQiu8zuif4HziMZidbJcthxUk3EF5G7zhSdUosQW
+# 09 NateNateNateNat  +$27,462 (379 SOL) 7d
+8ZN71XTdVo8yRovnGLmNgW3Tgniw6A4J3JGLvPD686FP
+# 10 umbreon  +$27,079 (374 SOL) 7d
+8Fxc1gYmuR1fvQsnCXHnFCmimNpUZ4r5gopuVoM1pjvg
+# 11 that1618guy  +$26,686 (369 SOL) 7d
+DJ78WYDTkU5Fo5oJDMyqD7KmXJKQUQMiqsuxvokUdxmh
+# 12 DucksTrade  +$25,327 (350 SOL) 7d
+8GHk7X8oCAkNco5eXiGFCzS2wV91UiX2roiCQmHpUJYM
+# 13 charliesheen  +$25,195 (348 SOL) 7d
+6SyxwZkyScv9qEKNPZWqwCAeGUMKcguEkC1i5RT4Xrbe
+# 14 InsanelyCutEcha  +$24,280 (335 SOL) 7d
+F34Pd6DgZKE6iRDe5CRLauHSaonkqxZHv9dSjsR7syJd
+# 15 gar0u  +$23,205 (320 SOL) 7d
+649ot18fccD6Mc9V4aHWTdoSVCuqAEtg9aWuxBA9cRoU
+# 16 eggworm  +$20,850 (288 SOL) 7d
+5r8gmTN3uTq7pHjaCQhbJJYNsegNDdoHdhrhgoyqtopa
+# 17 6figP  +$19,463 (269 SOL) 7d
+AaA4XWwka8mNa1xt6qMNUmk4nUqEyQBbMN4nBnpyBdD3
+# 18 xHeme  +$19,217 (266 SOL) 7d
+Drm7RutuXmaxPVKXR6z62BzP85vB6afu7R4vTDvxKbV5
+# 19 limfork  +$19,133 (264 SOL) 7d
+BQVz7fQ1WsQmSTMY3umdPEPPTm1sdcBcX9sP7o6kPRmB
+# 20 latentliq  +$17,762 (245 SOL) 7d
+C7M1Nqb3HmfSvuKPcsfSdqF4aqUB4GQwPcQYszZqJp8h
+# 21 xet  +$17,566 (243 SOL) 7d
+6HRXKEeHWC8D3UUy49Ug3dy6Yz7X2MY1mNykL36WmMvu
+# 22 notdecu  +$17,261 (239 SOL) 7d
+4vw54BmAogeRV3vPKWyFet5yf8DTLcREzdSzx4rw9Ud9
+# 23 AlphaNarrative  +$17,170 (237 SOL) 7d
+A7VuLdH9jWiyjpX5JM4ZxoR6DUgNYqv7GDGTjbk2WRoZ
+# 24 ogantd  +$16,821 (232 SOL) 7d
+215nhcAHjQQGgwpQSJQ7zR26etbjjtVdW74NLzwEgQjP
+# 25 Bankerzz  +$16,602 (230 SOL) 7d
+VTd8fTsCkWTdtxtJvURJemNDuq9RCDh5uBhggUrBU15
+
+# Hand-picked proven smart-money wallet addresses for pump.fun copy trading.
+# One Solana wallet address per line. Lines starting with '#' are comments.
+# Sources: copypumpfun.com (7d leaderboard Dec 2 2026), solwallettracker, Subglow/kolscan, public on-chain.
+
+
+# Consistent performers from solwallettracker / Subglow / kolscan
+J23qr98GjGJJqKq9CBEnyRhHbmkaVxtTJNNxKu597wsA
+95TWoKkvv2z85EXBzd2z6NwbxH2f54AvwuCA9x3NoKep
+EqiFgyNw6kgrmYstWyrP8VjKhka7XEmKTZzHSmwpr1Zb
+ardinRsN1mNYVeoJWTBsWeYeXvuR9UUDGMsCDKpb6AT
+6HJetMbdHBuk3mLUainxAPpBpWzDgYbHGTS2TqDAUSX2
+862TYSvRYoiHAK3F3WwTRYAfuGiQaGdxedN9AGvRGWo2

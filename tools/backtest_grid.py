@@ -1,66 +1,76 @@
 #!/usr/bin/env python3
-"""Run backtest_mako.py with multiple TP/SL combinations to find optimal parameters."""
+"""Run realistic TP/SL grid searches over a Mako JSONL file."""
 
-import subprocess
+from __future__ import annotations
+
+import argparse
 import sys
+from pathlib import Path
 
-def run_backtest(tp, sl, size=0.01):
-    result = subprocess.run(
-        [sys.executable, "tools/backtest_mako.py", "rec_demo.jsonl", 
-         "--tp", str(tp), "--sl", str(sl), "--size", str(size)],
-        capture_output=True, text=True, cwd="."
+sys.path.insert(0, str(Path(__file__).parent.parent))
+
+from tools.backtest_mako import backtest
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Grid search pump.fun backtest")
+    parser.add_argument("path", nargs="?", default="rec_sm_backtest.jsonl")
+    parser.add_argument("--size", type=float, default=0.05)
+    parser.add_argument("--fee", type=float, default=0.0125)
+    parser.add_argument("--tip", type=float, default=0.0005)
+    parser.add_argument("--slippage", type=float, default=0.01)
+    parser.add_argument("--impact", type=float, default=0.5)
+    parser.add_argument("--latency-trades", type=int, default=1)
+    args = parser.parse_args()
+
+    path = Path(args.path)
+    if not path.is_file():
+        print(f"file not found: {path}")
+        return 1
+
+    print(
+        f"{'TP':>6} {'SL':>6} {'Hold':>6} {'Wins':>6} "
+        f"{'Losses':>8} {'Open':>6} {'Win%':>8} {'Net':>12}"
     )
-    return result.stdout
+    print("-" * 82)
 
-def parse_results(output):
-    lines = output.strip().split('\n')
-    data = {}
-    for line in lines:
-        if '=' in line:
-            parts = line.split('=', 1)
-            if len(parts) == 2:
-                k, v = parts
-                data[k.strip()] = v.strip()
-    return data
+    best = None
+    for tp in (0.1, 0.2, 0.3, 0.5, 1.0, 2.0):
+        for sl in (0.1, 0.2, 0.3, 0.5):
+            for hold in (60.0, 120.0, 300.0):
+                result = backtest(
+                    path,
+                    tp,
+                    sl,
+                    args.size,
+                    fee=args.fee,
+                    hold_seconds=hold,
+                    partial=True,
+                    latency_trades=args.latency_trades,
+                    slippage=args.slippage,
+                    tip_sol=args.tip,
+                    impact_per_sol=args.impact,
+                )
+                closed = result.wins + result.losses
+                win_rate = result.wins / closed * 100 if closed else 0.0
+                net = result.realized_sol + result.unrealized_sol
+                print(
+                    f"{tp:>6.1f} {sl:>6.1f} {hold:>6.0f} "
+                    f"{result.wins:>6} {result.losses:>8} {result.opens:>6} "
+                    f"{win_rate:>7.1f}% {net:>12.6f}"
+                )
+                if best is None or net > best[0]:
+                    best = (net, tp, sl, hold, win_rate, closed)
 
-def main():
-    tps = [0.2, 0.3, 0.5, 1.0, 2.0]
-    sls = [0.1, 0.2, 0.3, 0.5]
-    size = 0.01
+    print("-" * 82)
+    if best:
+        net, tp, sl, hold, win_rate, closed = best
+        print(
+            f"BEST: TP={tp:.1f}, SL={sl:.1f}, Hold={hold:.0f}s "
+            f"-> Net SOL={net:.6f}, Win%={win_rate:.1f}%, Closed={closed}"
+        )
+    return 0
 
-    print(f"{'TP':>6} {'SL':>6} {'Wins':>6} {'Losses':>8} {'Open':>6} {'Win%':>8} {'Realized':>12} {'Unrealized':>12} {'Net':>10}")
-    print("-" * 90)
-
-    best_net = -999
-    best_params = None
-
-    for tp in tps:
-        for sl in sls:
-            output = run_backtest(tp, sl, size)
-            data = parse_results(output)
-
-            try:
-                wins = int(data.get('wins', 0))
-                losses = int(data.get('losses', 0))
-                open_pos = int(data.get('open', 0))
-                win_rate_str = data.get('win_rate', '0').rstrip('%')
-                win_rate = float(win_rate_str) if win_rate_str else 0
-                realized = float(data.get('realized_sol', 0))
-                unrealized = float(data.get('unrealized_sol', 0))
-                net = float(data.get('net_sol', 0))
-
-                print(f"{tp:>6.1f} {sl:>6.1f} {wins:>6} {losses:>8} {open_pos:>6} {win_rate:>7.1f}% {realized:>12.6f} {unrealized:>12.6f} {net:>10.6f}")
-
-                if net > best_net:
-                    best_net = net
-                    best_params = (tp, sl, wins, losses, win_rate, realized, unrealized, net)
-            except (ValueError, KeyError) as e:
-                print(f"{tp:>6.1f} {sl:>6.1f} ERROR: {e} | data={data}")
-
-    print("-" * 90)
-    if best_params:
-        tp, sl, wins, losses, win_rate, realized, unrealized, net = best_params
-        print(f"BEST: TP={tp}, SL={sl} -> Net SOL={net:.6f}, Win%={win_rate:.1f}%, Wins={wins}, Losses={losses}")
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

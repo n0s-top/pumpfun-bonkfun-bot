@@ -52,6 +52,23 @@ class TraderSettings:
     # platform covers.
     platform_configs: list[str] | None = None
 
+    # Trading strategy: "universal" (default, buys every accepted launch) or
+    # "smart_money_copy" (copies proven wallets' first buys, exits on TP/SL/hold-cap).
+    strategy: str = "universal"
+    # File of extra proven wallet addresses (JSON list or one-per-line text),
+    # merged with the three.ws API leaderboard.
+    smart_money_wallets_file: str | None = None
+    # Recent SOL-quoted Mako JSONL used to discover cost-adjusted copy winners.
+    smart_money_history_file: str | None = None
+    smart_money_refresh_seconds: float = 300.0
+    smart_money_top: int = 100
+    smart_money_min_score: float = 70.0
+    smart_money_auto_discover: bool = True
+    # Maximum rise from the first observed trade price before a copy signal is skipped.
+    smart_money_max_entry_runup_pct: float = 0.5
+    # Minimum SOL liquidity in the curve before copying a buy; 0 disables.
+    smart_money_min_liquidity_sol: float = 0.0
+
     listener_type: str = "logs"
     geyser_endpoint: str | None = field(default=None, repr=False)
     geyser_api_token: str | None = field(default=None, repr=False)
@@ -126,6 +143,10 @@ class TraderSettings:
     # "buy", "sell" and "account_data_size" overrides; empty uses the venue's.
     compute_units: dict | None = None
     max_rps: float = 25.0
+
+    # HTTP health check server. Port 0 (or None) disables it; otherwise the
+    # server binds 0.0.0.0:<health_port> and serves /health and /status.
+    health_port: int = 0
 
     # Where open positions are kept across restarts; None keeps them in memory
     # only. bot_runner sets `positions/<bot name>.json`.

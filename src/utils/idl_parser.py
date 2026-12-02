@@ -434,6 +434,8 @@ class IDLParser:
                 element_type, array_length = type_def["array"]
                 element_size = self._calculate_type_min_size(element_type)
                 return element_size * array_length
+            if "vec" in type_def:
+                return STRING_LENGTH_PREFIX_SIZE
             if "option" in type_def:
                 # The None form is just the tag byte.
                 return OPTION_PREFIX_SIZE
@@ -515,6 +517,8 @@ class IDLParser:
             if "defined" in type_def:
                 type_name = self._get_defined_type_name(type_def)
                 return self._decode_defined_type(data, offset, type_name)
+            if "vec" in type_def:
+                return self._decode_vec(data, offset, type_def["vec"])
             if "array" in type_def:
                 return self._decode_array(data, offset, type_def["array"])
             if "option" in type_def:
@@ -544,6 +548,22 @@ class IDLParser:
             value, offset = self._decode_type(data, offset, element_type)
             array_data.append(value)
         return array_data, offset
+
+    def _decode_vec(
+        self, data: bytes, offset: int, element_type: str | dict
+    ) -> tuple[list[Any], int]:
+        """Decode a Borsh vector, refusing counts that cannot fit in the buffer."""
+        length = struct.unpack_from("<I", data, offset)[0]
+        offset += STRING_LENGTH_PREFIX_SIZE
+        min_element_size = self._calculate_type_min_size(element_type)
+        if min_element_size <= 0 or length > (len(data) - offset) // min_element_size:
+            raise ValueError("Vector length exceeds available data")  # noqa: TRY003
+
+        values = []
+        for _ in range(length):
+            value, offset = self._decode_type(data, offset, element_type)
+            values.append(value)
+        return values, offset
 
     def _decode_primitive(
         self, data: bytes, offset: int, type_name: str

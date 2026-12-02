@@ -309,6 +309,7 @@ uv run tests/regression/verify_tx_status_checks.py      # mọi path đọc meta
 ## Development tools
 
 `tools/` chứa script dùng để test bot. Chúng import `src/`, và một số dùng tiền thật, nên đọc docstring module trước.
+Tải lịch sử Pump.fun từ Bitquery để backtest: [Historical data](docs/historical-data.md).
 
 ```bash
 uv run tools/simulate_v2_trades.py <MINT>    # simulation mainnet, không di chuyển tiền
