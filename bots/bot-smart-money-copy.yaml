@@ -34,6 +34,10 @@ smart_money:
   max_entry_runup_pct: 0.5
   # Minimum SOL liquidity in the curve before copying a buy. 0 disables.
   min_liquidity_sol: 2.0
+  # Cooldown (seconds) before copying the same wallet again. 0 disables.
+  cooldown_seconds: 300
+  # Scale buy amount by wallet score (1.0 at score 100, clamped [0.5, 1.5]).
+  wallet_score_multiplier: true
 
 # Geyser not needed for logs listener
 # geyser:
@@ -53,6 +57,10 @@ trade:
   stop_loss_percentage: 0.3 # Stop loss at 30% loss (0.3 = 30%)
   max_hold_time: 60 # Maximum hold time in seconds
   max_exit_sell_attempts: 3
+  # Trailing stop: move SL up as price rises (0.2 = 20% below peak).
+  trailing_stop_percentage: 0.15
+  # Breakeven: move SL to entry after +X% gain (0.5 = 50% gain).
+  breakeven_after_percentage: 0.5
   # Max concurrent open positions; prevents over-committing capital.
   max_open_positions: 10
 

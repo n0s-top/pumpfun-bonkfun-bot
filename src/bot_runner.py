@@ -232,6 +232,12 @@ def build_trader_settings(
         smart_money_min_liquidity_sol=cfg.get("smart_money", {}).get(
             "min_liquidity_sol", 0.0
         ),
+        smart_money_cooldown_seconds=cfg.get("smart_money", {}).get(
+            "cooldown_seconds", 300.0
+        ),
+        smart_money_wallet_score_multiplier=cfg.get("smart_money", {}).get(
+            "wallet_score_multiplier", True
+        ),
         # Extreme fast mode settings
         extreme_fast_mode=cfg["trade"].get("extreme_fast_mode", False),
         extreme_fast_token_amount=cfg["trade"].get("extreme_fast_token_amount", 30),
@@ -456,6 +462,9 @@ async def _start_unlocked(cfg: dict, positions_file: str | None) -> bool:
                 max_entry_runup_pct=settings.smart_money_max_entry_runup_pct,
                 min_liquidity_sol=settings.smart_money_min_liquidity_sol,
                 max_open_positions=settings.max_open_positions,
+                cooldown_seconds=settings.smart_money_cooldown_seconds,
+                max_daily_loss_sol=settings.max_daily_loss_sol,
+                wallet_score_multiplier=settings.smart_money_wallet_score_multiplier,
             )
         else:
             trader = UniversalTrader(settings, checks=checks)

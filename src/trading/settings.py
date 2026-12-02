@@ -68,6 +68,10 @@ class TraderSettings:
     smart_money_max_entry_runup_pct: float = 0.5
     # Minimum SOL liquidity in the curve before copying a buy; 0 disables.
     smart_money_min_liquidity_sol: float = 0.0
+    # Cooldown (seconds) before copying the same wallet again; 0 disables.
+    smart_money_cooldown_seconds: float = 300.0
+    # Scale buy amount by wallet score (1.0 at score 100, clamped [0.5, 1.5]).
+    smart_money_wallet_score_multiplier: bool = True
 
     listener_type: str = "logs"
     geyser_endpoint: str | None = field(default=None, repr=False)

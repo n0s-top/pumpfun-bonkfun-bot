@@ -52,6 +52,13 @@ CONFIG_VALIDATION_RULES = [
         "smart_money.min_liquidity_sol must be a non-negative number of SOL",
     ),
     (
+        "smart_money.cooldown_seconds",
+        (int, float),
+        0,
+        float("inf"),
+        "smart_money.cooldown_seconds must be a non-negative number of seconds",
+    ),
+    (
         "trade.max_exit_sell_attempts",
         int,
         1,

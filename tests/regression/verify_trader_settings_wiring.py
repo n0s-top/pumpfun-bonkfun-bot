@@ -71,6 +71,8 @@ FULL_CONFIG = {
         "auto_discover": False,
         "max_entry_runup_pct": 0.75,
         "min_liquidity_sol": 2.0,
+        "cooldown_seconds": 120,
+        "wallet_score_multiplier": False,
     },
     "trade": {
         "buy_amount": 0.0123,
@@ -159,6 +161,8 @@ EXPECTED_FULL = {
     "smart_money_auto_discover": False,
     "smart_money_max_entry_runup_pct": 0.75,
     "smart_money_min_liquidity_sol": 2.0,
+    "smart_money_cooldown_seconds": 120,
+    "smart_money_wallet_score_multiplier": False,
     "health_port": 8080,
     "listener_type": "blocks",
     "geyser_endpoint": "geyser.example:443",
@@ -232,6 +236,8 @@ EXPECTED_DEFAULTS = {
     "smart_money_auto_discover": True,
     "smart_money_max_entry_runup_pct": 0.5,
     "smart_money_min_liquidity_sol": 0.0,
+    "smart_money_cooldown_seconds": 300.0,
+    "smart_money_wallet_score_multiplier": True,
     "health_port": 0,
     "platform_configs": None,
     "listener_type": "logs",
@@ -572,6 +578,11 @@ BOOLEANS = (
     (
         ("smart_money", "auto_discover"),
         "smart_money_auto_discover",
+        set(),
+    ),
+    (
+        ("smart_money", "wallet_score_multiplier"),
+        "smart_money_wallet_score_multiplier",
         set(),
     ),
     (

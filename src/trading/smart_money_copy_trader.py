@@ -88,6 +88,12 @@ DEFAULT_HOLD_SECONDS = 120.0
 DEFAULT_MAX_ENTRY_RUNUP_PCT = 0.5
 WALLET_MAX_INACTIVE_SECONDS = 7 * 24 * 60 * 60
 
+# Position sizing: score/100 multiplier, clamped [0.5, 1.5]
+SCORE_MIN_MULTIPLIER = 0.5
+SCORE_MAX_MULTIPLIER = 1.5
+# Cooldown (seconds) before copying the same wallet again
+WALLET_COPY_COOLDOWN_SECONDS = 300.0
+
 WEBSOCKET_MAX_MESSAGE_BYTES = 32 * 1024 * 1024
 
 
@@ -266,6 +272,9 @@ class SmartMoneyCopyTrader:
         max_entry_runup_pct: float = DEFAULT_MAX_ENTRY_RUNUP_PCT,
         min_liquidity_sol: float = 0.0,
         max_open_positions: int = 1,
+        cooldown_seconds: float = WALLET_COPY_COOLDOWN_SECONDS,
+        max_daily_loss_sol: float | None = None,
+        wallet_score_multiplier: bool = True,
     ):
         if (
             isinstance(max_entry_runup_pct, bool)
@@ -285,11 +294,17 @@ class SmartMoneyCopyTrader:
         self.max_entry_runup_pct = max_entry_runup_pct
         self.min_liquidity_sol = min_liquidity_sol
         self.max_open_positions = max(max_open_positions, 1)
+        self.cooldown_seconds = max(cooldown_seconds, 0.0)
+        self.max_daily_loss_sol = max_daily_loss_sol
+        self.wallet_score_multiplier = wallet_score_multiplier
         self._api_wallets = set(proven_wallets)
         self._file_wallets: set[str] = set()
         self._history_wallets: set[str] = set()
         self._reputation: dict[str, dict[str, int]] = {}
         self._forward_candidates: dict[str, dict[str, object]] = {}
+        self._wallet_scores: dict[str, float] = {}
+        self._last_copy_by_wallet: dict[str, float] = {}
+        self._session_realized_pnl: float = 0.0
 
         # Core components
         self.solana_client = SolanaClient(
@@ -501,6 +516,7 @@ class SmartMoneyCopyTrader:
             return
 
         self._history_wallets = {s.wallet for s in scored}
+        self._wallet_scores = {s.wallet: s.score for s in scored}
         logger.info(
             "Smart-money history: "
             f"{discovery.accepted_events} recent trades, "
@@ -533,6 +549,31 @@ class SmartMoneyCopyTrader:
             f"active={len(self.proven_wallets)}"
         )
 
+    def _wallet_on_cooldown(self, wallet: str) -> bool:
+        """True if `wallet` was copied within the cooldown window."""
+        if self.cooldown_seconds <= 0:
+            return False
+        last = self._last_copy_by_wallet.get(wallet)
+        if last is None:
+            return False
+        return time.time() - last < self.cooldown_seconds
+
+    def _position_size_multiplier(self, wallet: str) -> float:
+        """Scale buy amount by wallet score (1.0 at score 100, clamped)."""
+        if not self.wallet_score_multiplier:
+            return 1.0
+        score = self._wallet_scores.get(wallet)
+        if score is None:
+            return 1.0
+        multiplier = score / 100.0
+        return max(SCORE_MIN_MULTIPLIER, min(SCORE_MAX_MULTIPLIER, multiplier))
+
+    def _daily_loss_hit(self) -> bool:
+        """True if session realized PnL has hit the max daily loss limit."""
+        if self.max_daily_loss_sol is None:
+            return False
+        return self._session_realized_pnl <= -abs(self.max_daily_loss_sol)
+
     def _status_dict(self) -> dict:
         """JSON-serialisable snapshot of bot state for the /status endpoint."""
         return {
@@ -553,13 +594,18 @@ class SmartMoneyCopyTrader:
 
     def _on_realized_pnl(self, pnl_sol: float) -> None:
         """Feed a closed position's realized SOL PnL to auto-discovery reputation."""
-        # Auto-discovery: attribute realized PnL to the source wallet.
-        # We track per-wallet realized PnL; wallets with consistently positive
-        # realized PnL (after fees) are promoted to learned_wallets.
         self._session_realized_pnl = (
             getattr(self, "_session_realized_pnl", 0.0) + pnl_sol
         )
         self._open_position_count = max(0, self._open_position_count - 1)
+        if self.max_daily_loss_sol is not None and self._session_realized_pnl <= -abs(
+            self.max_daily_loss_sol
+        ):
+            logger.warning(
+                f"Daily loss limit {self.max_daily_loss_sol} SOL reached "
+                f"(session PnL {self._session_realized_pnl:.6f} SOL); "
+                f"no new copies will be opened"
+            )
 
     async def _reputation_loop(self) -> None:
         """Auto-discover wallets that reach TP in the session."""
@@ -784,16 +830,32 @@ class SmartMoneyCopyTrader:
                             f"{block_reason}"
                         )
                         continue
+                    if self._daily_loss_hit():
+                        logger.warning(
+                            f"Skipping smart-money signal on {mint_str[:8]}...: "
+                            f"daily loss limit {self.max_daily_loss_sol} SOL reached"
+                        )
+                        continue
+                    if self._wallet_on_cooldown(user_str):
+                        logger.info(
+                            f"Skipping smart-money signal on {mint_str[:8]}...: "
+                            f"wallet {user_str[:8]}... on cooldown"
+                        )
+                        continue
                     if self._open_position_count >= self.max_open_positions:
                         logger.info(
                             f"Skipping smart-money signal on {mint_str[:8]}...: "
                             f"max open positions ({self.max_open_positions}) reached"
                         )
                         continue
+                    size_multiplier = self._position_size_multiplier(user_str)
                     self.tracked_mints.discard(mint_str)
                     self.copied_mints.add(mint_str)
                     self._open_position_count += 1
-                    _copy_task = asyncio.create_task(self._copy_buy(mint_str))
+                    self._last_copy_by_wallet[user_str] = time.time()
+                    _copy_task = asyncio.create_task(
+                        self._copy_buy(mint_str, size_multiplier)
+                    )
                     self._copy_tasks.add(_copy_task)
                     _copy_task.add_done_callback(self._copy_tasks.discard)
 
@@ -862,13 +924,16 @@ class SmartMoneyCopyTrader:
                 if m in self.tracked_mints
             }
 
-    async def _copy_buy(self, mint_str: str) -> None:
+    async def _copy_buy(self, mint_str: str, size_multiplier: float = 1.0) -> None:
         """Copy the proven wallet's first buy on this mint."""
         try:
             mint = Pubkey.from_string(mint_str)
         except (TypeError, ValueError):
             self._open_position_count = max(0, self._open_position_count - 1)
             return
+
+        # Scale buy amount by wallet score (position sizing).
+        buy_amount_sol = self.buy_amount_sol * size_multiplier
 
         # Liquidity guard: skip if curve liquidity below the configured floor.
         if self.min_liquidity_sol > 0:
@@ -915,11 +980,11 @@ class SmartMoneyCopyTrader:
 
         logger.info(
             f"Copying proven wallet buy on {mint_str[:8]}... "
-            f"spending {self.buy_amount_sol:.6f} SOL"
+            f"spending {buy_amount_sol:.6f} SOL (multiplier {size_multiplier:.2f})"
         )
 
         buy_result: TradeResult = await self.buyer.execute(
-            token_info, buy_amount_override=self.buy_amount_sol
+            token_info, buy_amount_override=buy_amount_sol
         )
 
         if not buy_result.success:
@@ -951,6 +1016,9 @@ def create_smart_money_copy_trader(
     max_entry_runup_pct: float = DEFAULT_MAX_ENTRY_RUNUP_PCT,
     min_liquidity_sol: float = 0.0,
     max_open_positions: int = 1,
+    cooldown_seconds: float = WALLET_COPY_COOLDOWN_SECONDS,
+    max_daily_loss_sol: float | None = None,
+    wallet_score_multiplier: bool = True,
 ) -> SmartMoneyCopyTrader:
     """Factory: build a SmartMoneyCopyTrader from settings + proven wallets."""
     if proven_wallets is None:
@@ -967,4 +1035,7 @@ def create_smart_money_copy_trader(
         max_entry_runup_pct=max_entry_runup_pct,
         min_liquidity_sol=min_liquidity_sol,
         max_open_positions=max_open_positions,
+        cooldown_seconds=cooldown_seconds,
+        max_daily_loss_sol=max_daily_loss_sol,
+        wallet_score_multiplier=wallet_score_multiplier,
     )
