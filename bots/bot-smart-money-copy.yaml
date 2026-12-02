@@ -53,9 +53,9 @@ trade:
 
   # Exit strategy configuration (TP / SL / hold-time cap)
   exit_strategy: "tp_sl"
-  take_profit_percentage: 1.0 # Take profit at 100% gain (1.0 = 100%)
-  stop_loss_percentage: 0.3 # Stop loss at 30% loss (0.3 = 30%)
-  max_hold_time: 60 # Maximum hold time in seconds
+  take_profit_percentage: 0.4 # Take profit at 40% gain (backtest optimal: +0.255 SOL)
+  stop_loss_percentage: 0.15 # Stop loss at 15% loss (backtest optimal)
+  max_hold_time: 60 # Maximum hold time in seconds (backtest optimal)
   max_exit_sell_attempts: 3
   # Trailing stop: move SL up as price rises (0.2 = 20% below peak).
   trailing_stop_percentage: 0.15
