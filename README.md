@@ -7,12 +7,12 @@
 <p align="center">
   • <a target="_blank" href="https://chainstack.com/?utm_source=github&utm_medium=referral&utm_campaign=pumpfun-bonkfun-bot">Trang chủ</a> •
   <a target="_blank" href="https://chainstack.com/protocols/?utm_source=github&utm_medium=referral&utm_campaign=pumpfun-bonkfun-bot">Các protocol được hỗ trợ</a> •
-  <a target="_blank" href="https://chainstack.com/blog/?utm_source=github&utm_medium=referral&utm_campaign=pumpfun-bonkfun-bot">Blog Chainstack</a> •
-  <a target="_blank" href="https://docs.chainstack.com/reference/blockchain-apis?utm_source=github&utm_medium=referral&utm_campaign=pumpfun-bonkfun-bot">Tài liệu tham khảo Blockchain API</a> • <br> 
+  <a target="_blank" href="https://chainstack.com/blog/?utm_source=github&utm_medium=referral&utm_campaign=pumpfun-bonkfun-bot">Blog Chainstack</a> • <br> 
+  • <a target="_blank" href="https://docs.chainstack.com/reference/blockchain-apis?utm_source=github&utm_medium=referral&utm_campaign=pumpfun-bonkfun-bot">Tài liệu tham khảo Blockchain API</a> • <br> 
   • <a target="_blank" href="https://console.chainstack.com/sign-up?utm_source=github&utm_medium=referral&utm_campaign=pumpfun-bonkfun-bot">Bắt đầu miễn phí</a> •
 </p>
 
-Bot giao dịch Solana cho **pump.fun** và các launchpad trên Raydium LaunchLab như **letsbonk.fun**, **StonkFun**. Bot theo dõi các coin mới tạo, mua chúng, và bán theo chiến lược bạn cấu hình. Thư mục [`cookbook/`](cookbook/) chứa các script độc lập cho từng hành động, hữu ích ngay cả khi bạn không chạy bot.
+Bot giao dịch Solana cho **pump.fun** và các launchpad trên Raydium LaunchLab như **letsbonk.fun**, **StonkFun**. Bot theo dõi các coin mới tạo, mua chúng, và bán theo chiến lược bạn cấu hình. Ngoài chiến sniper truyền thống, bot còn có chiến lược **smart-money copy**: theo dõi các ví đã chứng minh lời nhuận, chọc theo chúng khi chúng mua coin mới, và thoát theo TP/SL hoặc thời gian. Thư mục [`cookbook/`](cookbook/) chứa các script độc lập cho từng hành động, hữu ích ngay cả khi bạn không chạy bot.
 
 Để xem hướng dẫn từng bước, tham khảo [Solana: Tạo bot trading và sniping pump.fun](https://docs.chainstack.com/docs/solana-creating-a-pumpfun-bot?utm_source=github&utm_medium=referral&utm_campaign=pumpfun-bonkfun-bot). Nếu hướng dẫn và README này khác nhau, hãy theo dõi README.
 
@@ -24,7 +24,7 @@ Bot giao dịch Solana cho **pump.fun** và các launchpad trên Raydium LaunchL
 
 **🚨 Cảnh báo lừa đảo:** các bot lừa đảo đăng trong Issues với link đến các trang web rút tiền ví. **Không bao giờ chia sẻ private key**, và không click vào link trong comment issue. Các comment đã xóa là lừa đảo; người đóng góp thực sự được chào đón. Chainstack không có token và không chứng thực token nào. Các địa chỉ token trong repo này chỉ là ví dụ.
 
-**⚠️ Không dùng cho production:** code này dành cho mục đích học tập. Chúng tôi không chịu trách nhiệm về code hoặc cách sử dụng.
+**⚠️ Không dùng cho production:** code này dành cho mục đích học tập. Chúng tôi không chịu trách nhiệm về code hoặc cách sử dụng. Giao dịch coin mới tạo có rủi ro cao, bạn có thể mất toàn bộ vốn. Hãy thử kỹ trên devnet và backtest trước khi dùng tiền thật.
 
 ---
 
@@ -74,6 +74,7 @@ Mỗi file YAML trong `bots/` là một bot, và các comment trong file giải 
 | `bot-sniper-3-blocks.yaml` | `blocks` — `blockSubscribe`, không phải provider nào cũng hỗ trợ | `pump_fun` |
 | `bot-sniper-5-shreds.yaml` | `shreds` — thấy coin trước `geyser`, nhưng bỏ lỡ coin tạo qua router | `pump_fun` |
 | `bot-sniper-6-stonkfun.yaml` | `geyser` | `stonk_fun` |
+| `bot-smart-money-copy.yaml` | `geyser` (mặc định) — theo dõi proven wallets qua WSS | `pump_fun` |
 
 `platform` là `"pump_fun"`, `"launchlab"`, `"lets_bonk"` hoặc `"stonk_fun"`. pump.fun hoạt động với cả 4 listener; các platform LaunchLab hoạt động với `blocks`, `geyser` và `shreds`, **không** dùng `logs`. Bot sẽ từ chối cặp không hợp lệ khi khởi động.
 
@@ -266,6 +267,30 @@ Coin StonkFun là Raydium LaunchLab pool, và đa số pair với tokenized stoc
 
 Coin *Reward* tính phí chuyển Token-2022 1% hoặc 3% mỗi transfer, cả mua lẫn bán. Bot set slippage limit net của phí đó và phí curve. Đặt `filters.max_transfer_fee_bps` để bỏ qua coin trên mức phí (`0` chỉ giữ coin chuẩn). Cách LaunchLab định giá và settle trade xem [docs/launchlab-protocol.md](docs/launchlab-protocol.md).
 
+## Smart Money Copy Trading
+
+Bot có chiến lược `smart_money_copy`: theo dõi các **proven wallet** (ví đã chứng minh lời nhuận trên pump.fun qua dữ liệu lịch sử), mua ngay khi chúng mua coin mới, và thoát theo TP/SL hoặc thời gian cố định.
+
+### Cách hoạt động
+
+1. Bot nạp danh sách ví từ `smart_money_wallets.txt` (mỗi dòng một địa chỉ base58).
+2. Auto-discover thêm ví từ leaderboard API (mặc định 3ws) mỗi `refresh_seconds`.
+3. Tính điểm cho mỗi ví qua `compute_wallet_score()` (win rate, PnL, số giao dịch, tuổi ví) và giữ top-N (`top`) có điểm ≥ `min_score`.
+4. Lắng nghe WSS cho transaction mua từ các ví proven; khi phát hiện, bot mua cùng số lượng (`trade.buy_amount`) với slippage đã cấu hình.
+5. Mỗi vị thế được quản lý bởi `PositionManager` với exit strategy `tp_sl` hoặc `time_based`; tuân theo `max_open_positions` và `smart_money_min_liquidity_sol`.
+
+### Cấu hình mẫu
+
+Xem `bots/bot-smart-money-copy.yaml` (ví dụ: TP 100%, SL 30%, Hold 60s, top 50, min_score 50, min_liquidity 2.0 SOL, max_open_positions 10).
+
+### File proven wallet
+
+`bots/smart_money_wallets.txt` chứa một địa chỉ ví mỗi dòng. Bạn có thể thay bằng danh sách ví riêng từ leaderboard copypumpfun.com hoặc nguồn khác. **Không bao giờ lưu private key trong file này.**
+
+### Backtest
+
+Chạy grid search TP/SL/hold trên dữ liệu ghi sẵn (`rec_*.jsonl`) bằng `tools/backtest_grid.py`. Kết quả backtest trên dữ liệu cũ không garantí lợi nhuận tương lai.
+
 ## Cookbook
 
 [`cookbook/`](cookbook/) có một script cho từng việc bạn muốn làm. Mỗi script chạy độc lập với `uv run <path>`, đọc `.env` trực tiếp, không cần bot config. [`cookbook/README.md`](cookbook/README.md) là mục lục:
@@ -295,12 +320,27 @@ Script trade gửi transaction thật; đọc docstring của script trước kh
 
 Hướng dẫn liên quan: [Lắng nghe migration pump.fun](https://docs.chainstack.com/docs/solana-listening-to-pumpfun-migrations-to-raydium?utm_source=github&utm_medium=referral&utm_campaign=pumpfun-bonkfun-bot) · [Sniping chỉ với logsSubscribe](https://docs.chainstack.com/docs/solana-listening-to-pumpfun-token-mint-using-only-logssubscribe?utm_source=github&utm_medium=referral&utm_campaign=pumpfun-bonkfun-bot)
 
+## Health check server
+
+Khi `health.port` > 0 trong config bot, bot khởi động HTTP server lắng nghe trên `127.0.0.1` với hai endpoint:
+
+- `GET /health` — trả về `{"status":"ok"}` nếu bot đang chạy.
+- `GET /status` — trả về tóm tắt bot (tên, platform, listener, vị thế mở, trade gần đây).
+
+Không Secret (private key, endpoint API key) không bao giờ xuất hiện trong phản hồi.
+
 ## Regression checks
 
 `tests/regression/` có một script offline cho mỗi bug đã fix, mỗi script ghi tên bug trong docstring. Chúng không di chuyển tiền. Chạy sau mọi thay đổi `src/`, và sau khi pump.fun upgrade program:
 
 ```bash
 uv run tests/regression/run_all.py                      # toàn bộ
+uv run tests/regression/verify_trader_settings_wiring.py
+uv run tests/regression/verify_smart_money_history.py
+uv run tests/regression/verify_smart_money_mako.py
+uv run tests/regression/verify_collect_mako.py
+uv run tests/regression/verify_smart_money_live_quotes.py
+uv run tests/regression/verify_bitquery_historical_data.py
 uv run tests/regression/verify_v2_account_layout.py     # layout account, PDA, encoding
 uv run tests/regression/verify_curve_account_sizes.py   # curve 125/151/256-byte đều decode
 uv run tests/regression/verify_tx_status_checks.py      # mọi path đọc meta.err
@@ -308,8 +348,7 @@ uv run tests/regression/verify_tx_status_checks.py      # mọi path đọc meta
 
 ## Development tools
 
-`tools/` chứa script dùng để test bot. Chúng import `src/`, và một số dùng tiền thật, nên đọc docstring module trước.
-Tải lịch sử Pump.fun từ Bitquery để backtest: [Historical data](docs/historical-data.md).
+`tools/` chứa script dùng để test bot. Chúng import `src/`, và một số dùng tiền thật, nên đọc docstring module trước. Tải lịch sử Pump.fun từ Bitquery để backtest: [Historical data](docs/historical-data.md).
 
 ```bash
 uv run tools/simulate_v2_trades.py <MINT>    # simulation mainnet, không di chuyển tiền
@@ -320,6 +359,11 @@ uv run tools/cleanup_accounts.py <MINT>      # đóng token account thừa — s
 uv run tools/launchlab_create_coin.py --platform-config <ADDRESS>  # LaunchLab launch trên local validator (surfpool)
 uv run tools/live_v2_round_trip.py --yes     # buy_v2 + sell_v2 thật — CHI TIỀN THẬT
 uv run tools/live_listener_matrix.py --yes   # round trip thật per listener — CHI TIỀN THẬT
+uv run tools/backtest_grid.py                # grid search TP/SL/hold trên dữ liệu JSONL
+uv run tools/smart_money_mako.py             # backtest smart-money copy vs leaderboard 3ws
+uv run tools/collect_mako.py                 # thu thập trade SOL-quoted pump.fun từ WSS công khai
+uv run tools/download_bitquery_pumpfun.py    # tải lịch sử pump.fun từ Bitquery
+uv run tools/overnight_backtest.py           # backtest qua đêm trên dữ liệu đã thu thập
 ```
 
 ## Thông lượng và giới hạn rate
