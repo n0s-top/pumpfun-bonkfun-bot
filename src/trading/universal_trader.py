@@ -767,9 +767,7 @@ class UniversalTrader:
                 logger.info(f"Skipping {token_info.symbol} - {block}")
                 return False
             base_amount = self.quote_amounts.get(token_quote_mint, 0.0)
-            buy_amount = self.risk_engine.size_cap_sol(
-                equity_sol, base_amount
-            )
+            buy_amount = self.risk_engine.size_cap_sol(equity_sol, base_amount)
             logger.info(
                 f"Buying {buy_amount:.6f} of quote "
                 f"{token_quote_mint} worth of {token_info.symbol} "

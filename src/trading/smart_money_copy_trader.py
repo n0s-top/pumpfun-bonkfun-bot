@@ -487,7 +487,7 @@ class SmartMoneyCopyTrader:
                 stop_loss=float(self.sl_pct),
                 hold_seconds=self.hold_seconds,
             )
-            _discovery, scored = discover_and_score_wallets(
+            discovery, scored = discover_and_score_wallets(
                 self.history_file,
                 model=copy_model,
                 top=self.top,

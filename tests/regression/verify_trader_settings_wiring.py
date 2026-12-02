@@ -58,6 +58,7 @@ GEYSER_TOKEN = "SECRET-GEYSER-TOKEN"  # noqa: S105
 # Every key bot_runner reads, each with a value no default shares.
 FULL_CONFIG = {
     "name": "wired-bot",
+    "platform": "stonk_fun",
     "rpc_endpoint": RPC,
     "wss_endpoint": WSS,
     "private_key": PRIVATE_KEY,
@@ -69,6 +70,7 @@ FULL_CONFIG = {
         "min_score": 63.5,
         "auto_discover": False,
         "max_entry_runup_pct": 0.75,
+        "min_liquidity_sol": 2.0,
     },
     "trade": {
         "buy_amount": 0.0123,
@@ -133,6 +135,7 @@ FULL_CONFIG = {
     },
     "compute_units": {"buy": 111, "sell": 222},
     "node": {"max_rps": 12.5},
+    "health": {"port": 8080},
 }
 
 EXPECTED_FULL = {
@@ -155,6 +158,8 @@ EXPECTED_FULL = {
     "smart_money_min_score": 63.5,
     "smart_money_auto_discover": False,
     "smart_money_max_entry_runup_pct": 0.75,
+    "smart_money_min_liquidity_sol": 2.0,
+    "health_port": 8080,
     "listener_type": "blocks",
     "geyser_endpoint": "geyser.example:443",
     "geyser_api_token": GEYSER_TOKEN,
@@ -226,6 +231,8 @@ EXPECTED_DEFAULTS = {
     "smart_money_min_score": 70.0,
     "smart_money_auto_discover": True,
     "smart_money_max_entry_runup_pct": 0.5,
+    "smart_money_min_liquidity_sol": 0.0,
+    "health_port": 0,
     "platform_configs": None,
     "listener_type": "logs",
     "geyser_endpoint": None,

@@ -27,9 +27,9 @@ class HealthServer:
         status: Callable[[], dict],
     ) -> None:
         """Args:
-            host: Bind address.
-            port: TCP port.
-            status: Callable returning a JSON-serialisable dict of bot state.
+        host: Bind address.
+        port: TCP port.
+        status: Callable returning a JSON-serialisable dict of bot state.
         """
         self._host = host
         self._port = port

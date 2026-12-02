@@ -301,7 +301,10 @@ def validate_config(config: dict) -> None:
     for path, valid_values in VALID_VALUES.items():
         try:
             value = get_nested_value(config, path)
-            if value not in valid_values:
+            if path == "trade.exit_strategy":
+                if isinstance(value, str) and value.lower() not in valid_values:
+                    raise ValueError(f"{path} must be one of {valid_values}")
+            elif value not in valid_values:
                 raise ValueError(f"{path} must be one of {valid_values}")
         except ValueError as e:
             if "Missing required config key" not in str(e):
