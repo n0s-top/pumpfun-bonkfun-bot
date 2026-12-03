@@ -72,6 +72,9 @@ class TraderSettings:
     smart_money_cooldown_seconds: float = 300.0
     # Scale buy amount by wallet score (1.0 at score 100, clamped [0.5, 1.5]).
     smart_money_wallet_score_multiplier: bool = True
+    # Append newly proven wallets (API/history/learned) to smart_money_wallets_file
+    # at runtime, preserving curated comment lines. False keeps the file static.
+    smart_money_auto_update_file: bool = True
 
     listener_type: str = "logs"
     geyser_endpoint: str | None = field(default=None, repr=False)

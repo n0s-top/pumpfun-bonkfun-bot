@@ -104,7 +104,9 @@ def _stop_on_sigterm() -> None:
     signal.signal(signal.SIGTERM, on_sigterm)
 
 
-def _run_bot(config_path: str, positions_file: str | None = None, dry_run: bool = False) -> bool:
+def _run_bot(
+    config_path: str, positions_file: str | None = None, dry_run: bool = False
+) -> bool:
     """`asyncio.run(start_bot(...))`, cancellable by SIGTERM.
 
     Raises:
@@ -197,7 +199,10 @@ def positions_file_for(name: str | None, config_file: str | None = None) -> str 
 
 
 def build_trader_settings(
-    cfg: dict, platform: Platform, positions_file: str | None = None, dry_run: bool = False
+    cfg: dict,
+    platform: Platform,
+    positions_file: str | None = None,
+    dry_run: bool = False,
 ) -> TraderSettings:
     """Turn a loaded bot config into the trader's settings, filling in defaults.
 
@@ -238,6 +243,9 @@ def build_trader_settings(
         ),
         smart_money_wallet_score_multiplier=cfg.get("smart_money", {}).get(
             "wallet_score_multiplier", True
+        ),
+        smart_money_auto_update_file=cfg.get("smart_money", {}).get(
+            "auto_update_file", True
         ),
         # Extreme fast mode settings
         extreme_fast_mode=cfg["trade"].get("extreme_fast_mode", False),
@@ -353,7 +361,9 @@ def log_private_key_wallet(cfg: dict) -> None:
     logger.info(f"Wallet {pubkey} from private_key")
 
 
-async def start_bot(config_path: str, positions_file: str | None = None, dry_run: bool = False) -> bool:
+async def start_bot(
+    config_path: str, positions_file: str | None = None, dry_run: bool = False
+) -> bool:
     """Start the bot configured in `config_path` and run it until it ends.
 
     A bot that cannot run (config, platform, keystore, `rpc_endpoint`) logs one
@@ -382,7 +392,9 @@ async def start_bot(config_path: str, positions_file: str | None = None, dry_run
             handler.close()
 
 
-async def _start_loaded(cfg: dict, positions_file: str | None, dry_run: bool = False) -> bool:
+async def _start_loaded(
+    cfg: dict, positions_file: str | None, dry_run: bool = False
+) -> bool:
     """`start_bot` once the config has loaded and the bot's log file is set up.
 
     A bot whose positions file another bot or `pump_bot_positions sell-all` is
@@ -412,7 +424,9 @@ async def _start_loaded(cfg: dict, positions_file: str | None, dry_run: bool = F
         lock.release()
 
 
-async def _start_unlocked(cfg: dict, positions_file: str | None, dry_run: bool = False) -> bool:
+async def _start_unlocked(
+    cfg: dict, positions_file: str | None, dry_run: bool = False
+) -> bool:
     print_config_summary(cfg)
     session.start(cfg["name"])
 
@@ -468,6 +482,7 @@ async def _start_unlocked(cfg: dict, positions_file: str | None, dry_run: bool =
                 cooldown_seconds=settings.smart_money_cooldown_seconds,
                 max_daily_loss_sol=settings.max_daily_loss_sol,
                 wallet_score_multiplier=settings.smart_money_wallet_score_multiplier,
+                auto_update_file=settings.smart_money_auto_update_file,
             )
         else:
             trader = UniversalTrader(settings, checks=checks)
@@ -482,7 +497,9 @@ async def _start_unlocked(cfg: dict, positions_file: str | None, dry_run: bool =
     return not trader.stopped_on_error
 
 
-def run_bot_process(config_path, positions_file: str | None = None, dry_run: bool = False):
+def run_bot_process(
+    config_path, positions_file: str | None = None, dry_run: bool = False
+):
     """A bot's own process: exit 1 unless it ran normally, 130 on Ctrl+C.
 
     143 on SIGTERM. Nothing may escape: multiprocessing prints an uncaught

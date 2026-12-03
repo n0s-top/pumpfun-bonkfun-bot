@@ -38,6 +38,9 @@ smart_money:
   cooldown_seconds: 300
   # Scale buy amount by wallet score (1.0 at score 100, clamped [0.5, 1.5]).
   wallet_score_multiplier: true
+  # Append newly proven wallets (API/history/learned) to the wallets file at
+  # runtime, preserving curated comment lines. false keeps the file static.
+  auto_update_file: true
 
 # Geyser not needed for logs listener
 # geyser:

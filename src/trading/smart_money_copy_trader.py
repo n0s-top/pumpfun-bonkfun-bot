@@ -20,6 +20,7 @@ import urllib.error
 import urllib.request
 from datetime import datetime
 from decimal import Decimal
+from pathlib import Path
 
 import websockets
 from solders.pubkey import Pubkey
@@ -275,6 +276,7 @@ class SmartMoneyCopyTrader:
         cooldown_seconds: float = WALLET_COPY_COOLDOWN_SECONDS,
         max_daily_loss_sol: float | None = None,
         wallet_score_multiplier: bool = True,
+        auto_update_file: bool = True,
     ):
         if (
             isinstance(max_entry_runup_pct, bool)
@@ -297,6 +299,7 @@ class SmartMoneyCopyTrader:
         self.cooldown_seconds = max(cooldown_seconds, 0.0)
         self.max_daily_loss_sol = max_daily_loss_sol
         self.wallet_score_multiplier = wallet_score_multiplier
+        self.auto_update_file = auto_update_file
         self._api_wallets = set(proven_wallets)
         self._file_wallets: set[str] = set()
         self._history_wallets: set[str] = set()
@@ -487,6 +490,7 @@ class SmartMoneyCopyTrader:
             self._refresh_history_wallets()
             self._rebuild_proven_wallets()
             self._log_wallet_sources()
+            self._persist_new_wallets()
 
     def _refresh_history_wallets(self) -> None:
         """Refresh candidates from recent, cost-adjusted copy outcomes."""
@@ -551,6 +555,70 @@ class SmartMoneyCopyTrader:
             f"active={len(self.proven_wallets)}"
         )
 
+    def _wallets_to_append(self, existing_text: str) -> list[str]:
+        """Canonical proven wallets not already present in the wallets file text."""
+        present: set[str] = set()
+        for line in existing_text.splitlines():
+            candidate = line.strip()
+            if not candidate or candidate.startswith("#"):
+                continue
+            try:
+                present.add(str(Pubkey.from_string(candidate)))
+            except (TypeError, ValueError):
+                continue
+        new: list[str] = []
+        seen: set[str] = set()
+        for wallet in sorted(self.proven_wallets):
+            if wallet in present or wallet in seen:
+                continue
+            try:
+                canonical = str(Pubkey.from_string(wallet))
+            except (TypeError, ValueError):
+                continue
+            seen.add(canonical)
+            new.append(canonical)
+        return new
+
+    def _persist_new_wallets(self) -> None:
+        """Append newly proven wallets to the wallets file, preserving curated lines.
+
+        Append-only and atomic: existing comments and curated entries are never
+        rewritten or removed. Wallets already present (by canonical base58) are
+        skipped, so each new wallet is written once. No-op when auto_update_file
+        is off or no wallets file is configured.
+        """
+        if not self.auto_update_file or not self.wallets_file:
+            return
+        path = Path(self.wallets_file)
+        try:
+            existing_text = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            existing_text = ""
+        valid_new = self._wallets_to_append(existing_text)
+        if not valid_new:
+            return
+        header = (
+            f"\n# ===== AUTO-UPDATED by bot @ "
+            f"{datetime.now().isoformat(timespec='seconds')} =====\n"
+            f"# {len(valid_new)} new proven wallets (API/history/learned); "
+            f"curated entries above preserved.\n"
+        )
+        block = header + "\n".join(valid_new) + "\n"
+        if existing_text and not existing_text.endswith("\n"):
+            existing_text += "\n"
+        tmp = path.with_suffix(path.suffix + ".tmp")
+        try:
+            tmp.write_text(existing_text + block, encoding="utf-8")
+            tmp.replace(path)
+        except OSError as e:
+            logger.warning(
+                f"Could not auto-update wallets file {self.wallets_file}: {e}"
+            )
+            return
+        logger.info(
+            f"Auto-updated {self.wallets_file} with {len(valid_new)} new proven wallets"
+        )
+
     def _wallet_on_cooldown(self, wallet: str) -> bool:
         """True if `wallet` was copied within the cooldown window."""
         if self.cooldown_seconds <= 0:
@@ -591,6 +659,7 @@ class SmartMoneyCopyTrader:
             "sl_pct": float(self.sl_pct),
             "hold_seconds": self.hold_seconds,
             "auto_discover": self.auto_discover,
+            "auto_update_file": self.auto_update_file,
             "learned_wallets": len(self.learned_wallets),
         }
 
@@ -640,6 +709,7 @@ class SmartMoneyCopyTrader:
                             f"Auto-discovered smart wallet {user[:8]}... "
                             f"win_rate={win_rate:.1%} judged={judged}"
                         )
+                        self._persist_new_wallets()
 
     async def _subscribe(self, ws) -> None:
         sub = json.dumps(
@@ -1034,6 +1104,7 @@ def create_smart_money_copy_trader(
     cooldown_seconds: float = WALLET_COPY_COOLDOWN_SECONDS,
     max_daily_loss_sol: float | None = None,
     wallet_score_multiplier: bool = True,
+    auto_update_file: bool = True,
 ) -> SmartMoneyCopyTrader:
     """Factory: build a SmartMoneyCopyTrader from settings + proven wallets."""
     if proven_wallets is None:
@@ -1053,4 +1124,5 @@ def create_smart_money_copy_trader(
         cooldown_seconds=cooldown_seconds,
         max_daily_loss_sol=max_daily_loss_sol,
         wallet_score_multiplier=wallet_score_multiplier,
+        auto_update_file=auto_update_file,
     )
