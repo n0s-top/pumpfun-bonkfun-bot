@@ -35,7 +35,8 @@ smart_money:
   # Minimum SOL liquidity in the curve before copying a buy. 0 disables.
   min_liquidity_sol: 2.0
   # Cooldown (seconds) before copying the same wallet again. 0 disables.
-  cooldown_seconds: 60
+  # 0 is backtest-optimal: more copy signals, highest net on all 3 windows.
+  cooldown_seconds: 0
   # Scale buy amount by wallet score (1.0 at score 100, clamped [0.5, 1.5]).
   wallet_score_multiplier: true
   # Append newly proven wallets (API/history/learned) to the wallets file at
@@ -60,10 +61,10 @@ trade:
 
   # Exit strategy configuration (TP / SL / hold-time cap)
   exit_strategy: "tp_sl"
-  # Backtest on 60-wallet file, 3 windows (rec_overnight_20261202 8h 1.1M,
-  # rec_free 296k, rec_sm_backtest 390k; 2026-12-03). max_open drives the edge:
-  # mo100/cd0 -> +1.98, mo50/cd60 -> +0.99, mo10/cd300 -> +0.16 SOL (8h).
-  # TP1.0/trail0.10 is top-2 on all 3 windows; beats random (~-0.15) each.
+  # Best config, 60-wallet file, 3 windows (rec_overnight_20261202 8h 1.1M,
+  # rec_free 296k, rec_sm_backtest 390k; 2026-12-03), unlimited max_open:
+  # TP1.0/trail0.10/cd0 -> overnight +2.08, rec_free +0.36, sm_backtest +0.09;
+  # beats random (~-0.15) each. TP1.5 close on overnight but weak on sm_backtest.
   take_profit_percentage: 1.0 # Take profit at 100% gain (backtest optimal)
   stop_loss_percentage: 0.15 # Stop loss at 15% loss (trail 0.10 exits first)
   max_hold_time: 300 # Maximum hold time in seconds (backtest optimal)
