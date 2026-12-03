@@ -298,6 +298,9 @@ def validate_config(config: dict) -> None:
         try:
             value = get_nested_value(config, path)
 
+            if value is None and path == "trade.max_open_positions":
+                continue  # null = no limit; the balance cap is the constraint
+
             if (
                 path == "smart_money.max_entry_runup_pct" and isinstance(value, bool)
             ) or not isinstance(value, expected_type):

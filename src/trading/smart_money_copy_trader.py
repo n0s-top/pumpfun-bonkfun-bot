@@ -272,7 +272,7 @@ class SmartMoneyCopyTrader:
         history_file: str | None = None,
         max_entry_runup_pct: float = DEFAULT_MAX_ENTRY_RUNUP_PCT,
         min_liquidity_sol: float = 0.0,
-        max_open_positions: int = 1,
+        max_open_positions: int | None = 1,
         cooldown_seconds: float = WALLET_COPY_COOLDOWN_SECONDS,
         max_daily_loss_sol: float | None = None,
         wallet_score_multiplier: bool = True,
@@ -295,7 +295,9 @@ class SmartMoneyCopyTrader:
         self.auto_discover = auto_discover
         self.max_entry_runup_pct = max_entry_runup_pct
         self.min_liquidity_sol = min_liquidity_sol
-        self.max_open_positions = max(max_open_positions, 1)
+        self.max_open_positions = (
+            None if max_open_positions is None else max(max_open_positions, 1)
+        )
         self.cooldown_seconds = max(cooldown_seconds, 0.0)
         self.max_daily_loss_sol = max_daily_loss_sol
         self.wallet_score_multiplier = wallet_score_multiplier
@@ -914,7 +916,10 @@ class SmartMoneyCopyTrader:
                             f"wallet {user_str[:8]}... on cooldown"
                         )
                         continue
-                    if self._open_position_count >= self.max_open_positions:
+                    if (
+                        self.max_open_positions is not None
+                        and self._open_position_count >= self.max_open_positions
+                    ):
                         logger.info(
                             f"Skipping smart-money signal on {mint_str[:8]}...: "
                             f"max open positions ({self.max_open_positions}) reached"
@@ -1100,7 +1105,7 @@ def create_smart_money_copy_trader(
     history_file: str | None = None,
     max_entry_runup_pct: float = DEFAULT_MAX_ENTRY_RUNUP_PCT,
     min_liquidity_sol: float = 0.0,
-    max_open_positions: int = 1,
+    max_open_positions: int | None = 1,
     cooldown_seconds: float = WALLET_COPY_COOLDOWN_SECONDS,
     max_daily_loss_sol: float | None = None,
     wallet_score_multiplier: bool = True,

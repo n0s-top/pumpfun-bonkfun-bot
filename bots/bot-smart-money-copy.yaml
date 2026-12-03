@@ -73,9 +73,9 @@ trade:
   trailing_stop_percentage: 0.10
   # Breakeven: move SL to entry after +X% gain (0.5 = 50% gain).
   breakeven_after_percentage: 0.5
-  # Max concurrent open positions; the dominant PnL lever. 0.05 SOL each:
-  # 50 -> 2.5 SOL max exposure; max_balance_usage_pct caps actual spend at 80%.
-  max_open_positions: 50
+  # No limit on concurrent positions; max_balance_usage_pct (80%) is the only
+  # cap. null = unlimited (set an int to cap the position count instead).
+  max_open_positions: null
 
   # EXTREME FAST mode: skip the curve-stabilization wait and the price check,
   # buying a fixed token amount instead. Faster, but you don't learn the price

@@ -202,8 +202,13 @@ class PositionManager:
         # Coins whose graduation has been logged, so it is said once.
         self._graduated_mints: set[Pubkey] = set()
 
-        # Clamped like the attempt cap: below 1 no coin would ever be taken.
-        self.max_open_positions = max(1, settings.max_open_positions)
+        # None means no limit; a number below 1 is clamped to 1 (no coin would
+        # ever be taken otherwise).
+        self.max_open_positions = (
+            None
+            if settings.max_open_positions is None
+            else max(1, settings.max_open_positions)
+        )
         # One task per position still running its exit strategy.
         self._open: set[asyncio.Task] = set()
         self.store = store
@@ -614,7 +619,12 @@ class PositionManager:
             logger.exception(f"Error managing position in {token_info.symbol}")
 
     async def wait_for_free_slot(self) -> None:
-        """Return once fewer than `max_open_positions` positions are open."""
+        """Return once fewer than `max_open_positions` positions are open.
+
+        A `None` cap means no limit: returns at once.
+        """
+        if self.max_open_positions is None:
+            return
         if self.open_count >= self.max_open_positions > 1:
             logger.info(
                 f"{self.open_count} positions open (max_open_positions "
