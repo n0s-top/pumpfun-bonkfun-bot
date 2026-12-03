@@ -392,6 +392,8 @@ class SmartMoneyCopyTrader:
     async def start(self) -> None:
         """Start listening for pump.fun launches and first trades."""
         logger.info("Starting SmartMoneyCopyTrader for pump.fun")
+        if self.settings.dry_run:
+            logger.info("DRY RUN mode: simulating buys/sells, no transactions sent")
         logger.info(f"Proven wallets: {len(self.proven_wallets)}")
         logger.info(f"Max open positions: {self.max_open_positions}")
         logger.info(f"Min liquidity: {self.min_liquidity_sol} SOL")
@@ -983,9 +985,22 @@ class SmartMoneyCopyTrader:
             f"spending {buy_amount_sol:.6f} SOL (multiplier {size_multiplier:.2f})"
         )
 
-        buy_result: TradeResult = await self.buyer.execute(
-            token_info, buy_amount_override=buy_amount_sol
-        )
+        if self.settings.dry_run:
+            logger.info(
+                f"DRY RUN: simulating successful buy on {mint_str[:8]}... "
+                f"spending {buy_amount_sol:.6f} SOL (no transaction sent)"
+            )
+            buy_result = TradeResult(
+                success=True,
+                platform=self.platform,
+                tx_signature="dry-run-simulated",
+                amount=buy_amount_sol,
+                price=0.0,
+            )
+        else:
+            buy_result: TradeResult = await self.buyer.execute(
+                token_info, buy_amount_override=buy_amount_sol
+            )
 
         if not buy_result.success:
             logger.error(

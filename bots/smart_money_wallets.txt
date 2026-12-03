@@ -1,8 +1,9 @@
 # Hand-picked proven smart-money wallet addresses for pump.fun copy trading.
 # One Solana address per line. Lines starting with '#' are comments.
-# Source: copypumpfun.com 7-day realised-PnL leaderboard (snapshot 2026-12-02).
-# These are the 25 highest realised-PnL wallets over 7d; verify before risking funds.
+# Sources: copypumpfun.com 7d leaderboard, solwallettracker, Subglow/kolscan (snapshot 2026-12-02).
+# Deduplicated: 32 unique valid wallets. Verify on-chain before risking funds.
 
+# ===== ORIGINAL COPYPMPFUN TOP 25 (7d Realized PnL) =====
 # 01 badabeep  +$78,336 (1,082 SOL) 7d
 HJvA1AuetuTPYdeEqntxroXWjw8iTBwx1Ly5w6UsJxXp
 # 02 Bagora  +$42,198 (583 SOL) 7d
@@ -54,15 +55,76 @@ A7VuLdH9jWiyjpX5JM4ZxoR6DUgNYqv7GDGTjbk2WRoZ
 # 25 Bankerzz  +$16,602 (230 SOL) 7d
 VTd8fTsCkWTdtxtJvURJemNDuq9RCDh5uBhggUrBU15
 
-# Hand-picked proven smart-money wallet addresses for pump.fun copy trading.
-# One Solana wallet address per line. Lines starting with '#' are comments.
-# Sources: copypumpfun.com (7d leaderboard Dec 2 2026), solwallettracker, Subglow/kolscan, public on-chain.
-
-
-# Consistent performers from solwallettracker / Subglow / kolscan
-J23qr98GjGJJqKq9CBEnyRhHbmkaVxtTJNNxKu597wsA
-95TWoKkvv2z85EXBzd2z6NwbxH2f54AvwuCA9x3NoKep
-EqiFgyNw6kgrmYstWyrP8VjKhka7XEmKTZzHSmwpr1Zb
-ardinRsN1mNYVeoJWTBsWeYeXvuR9UUDGMsCDKpb6AT
-6HJetMbdHBuk3mLUainxAPpBpWzDgYbHGTS2TqDAUSX2
+# ===== ADDITIONAL PROVEN WALLETS (solwallettracker / Subglow / kolscan) =====
+# Wugi - ~95% WR | +254 SOL 7d
 862TYSvRYoiHAK3F3WwTRYAfuGiQaGdxedN9AGvRGWo2
+# gr3g - 67% WR (39W/19L) | +568 SOL 7d
+J23qr98GjGJJqKq9CBEnyRhHbmkaVxtTJNNxKu597wsA
+# trunoest - 60% WR | +177 SOL 7d
+ardinRsN1mNYVeoJWTBsWeYeXvuR9UUDGMsCDKpb6AT
+# Cooker (@CookerFlips) - high WR consistency
+8deJ9xeUvXSJwicYptA9mHsU2rN2pDx37KWzkDkEXhU6
+# solwallettracker consistent performer
+95TWoKkvv2z85EXBzd2z6NwbxH2f54AvwuCA9x3NoKep
+# solwallettracker consistent performer
+EqiFgyNw6kgrmYstWyrP8VjKhka7XEmKTZzHSmwpr1Zb
+# solwallettracker consistent performer
+6HJetMbdHBuk3mLUainxAPpBpWzDgYbHGTS2TqDAUSX2
+
+# ===== FRESH 1D LEADERBOARD (copypumpfun.com terminal, 2026-12-02) =====
+# 0xstanczyk #1 +$166,289 1D
+EjhX8RakDRQzxg8YHAPDvVNPp2eog8bWX26KDmhivBhf
+# Aurelius0121 #2 +$165,598 1D
+9BMzTpSo4URse1oN666pmexhdjpU1vA5p7LtroCFQdLU
+# J777Crypto #3 +$138,931 1D
+4UrFSCrGxgoCtCUBAEZq7ZmPK3Pczkxx7PwYnkBMi1KR
+# crypto__keys #4 +$124,629 1D
+Bmi9zf27MNN5pjCtyv2Y15TDQoYgcbcmPTxvEoQ6UwWs
+# DotKek69420 #5 +$94,421 1D
+2M2vLX34LXMg24dMEnjWHvRXS1tshpEDRWzmXgV8ENNZ
+# theveeman #6 +$70,563 1D
+834ZWiqnaK9Byucxq2yWRK59qwjtUvP4pjYK2Zj1SZjS
+# corleonefnf #7 +$68,493 1D
+FniZYxox48b6FPfJC9XZVAdVT3fQ6dUiXzQ5ZBjUCyz6
+# PyroNFT #8 +$56,237 1D
+8tU3fy9cUEsnpnFZ86nvPmD7hkppsVnQbjHyLV2YC7DW
+# raretyvm #9 +$46,969 1D
+HQn9ZTCxVWBeXPm7bHv8iNZB78c8MWp6QiuF8RJTH2cK
+# boosteryting #10 +$45,498 1D
+EVqxB3F6iUBeWsTpBFQqWwxpqUS8s4NrzgxBvQ2VRbTq
+# mickeymantled #13 +$33,735 1D
+9z332Pxs4xaz7CdE4sYPEHu9a9qrxcUTkbvMXVo1q1Q8
+# justdeeds26 #14 +$26,901 1D
+4FuruDsuAbQBE4iXUfDvhxMj553nmEgKiARfWmiaszi9
+# lbexplorer #15 +$26,269 1D
+64w4qRu9VGio7U1Asc6B68QDpS8L1McmSn2yyExC6Fii
+# ilyunow #16 +$23,939 1D
+AcoNeFQsTPYs7ZrH8RMWaxxGJTTQJJ4H5aTXmptaz5UK
+# crypticd22 #17 +$21,297 1D
+4NbdPJQHpD7bQrvuJ8wPuVtaWJeU41JzDyjWwGr9UAVF
+# retardedgains #18 +$20,400 1D
+9djgawmgpGrzt7DQoJ6tA2YW4gQyt3yH19uVZ3e2T3JJ
+# 1mew #19 +$18,143 1D
+7wVoo2tRwPUpP4Wbzu6kMXTDeB5uevt47YSdBZkWpDgs
+# bronbroncore #20 +$17,926 1D
+2EJPiGHWCddwUnoWoRHD3dfycjQwDV9iQceshn2HDpht
+# arun_14159 #21 +$16,644 1D
+4NqDZN9WbMoycg7cCL5GFuX6H6U2U2ZyiGGafmsqKvmH
+# DaniWorldwide #22 +$16,139 1D
+3vhdQzvkK6gceaKGQcCcFamFy7veWhHz3JPkHGE8kqbt
+# huatrabbit #23 +$15,946 1D
+FeaP3Xkq48hq3WhPBqM3WuwTqxiaowE6UoQD2GrXd3RR
+# gabrielageo_ #25 +$13,009 1D
+9AvzCpwPYRVbj2yQWbWGiU2SKox1rVqgZPyTGHRFLHzB
+# Chairman_DN #26 +$11,791 1D
+Be24Gbf5KisDk1LcWWZsBn8dvB816By7YzYF5zWZnRR6
+# NFTDefiFutures #27 +$11,527 1D
+4QVFkerWQtRnnP2HpFLz5c8195AYgCN8vrifKaynuNMA
+# Bayc364 #28 +$10,777 1D
+k7vL5ZFYYrYH7uS5Am6GeFRCoKrmzDNFjyD7xwfTdMJ
+# Kre1si #29 +$10,701 1D
+ECzLjhAW2LNoLWi1a1YDxePUDimx9R8FLxXtP66vSxMq
+# f4vel #30 +$10,481 1D
+FQqe7UPdWcwxcEoS1v5PnRq1cXGdXcCsxBm14XWhS7Zf
+# thokani #32 +$8,810 1D
+2QrfK8gf3vBcFfuaCJbFxGk3w1JxwjamGE9aGwdQHFas

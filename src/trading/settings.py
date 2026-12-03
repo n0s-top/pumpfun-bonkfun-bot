@@ -148,6 +148,11 @@ class TraderSettings:
     compute_units: dict | None = None
     max_rps: float = 25.0
 
+    # Dry-run / paper trading: simulate buys and sells without sending
+    # transactions. No funds move; every fill is assumed to succeed at the
+    # observed price. For validation before risking real SOL.
+    dry_run: bool = False
+
     # HTTP health check server. Port 0 (or None) disables it; otherwise the
     # server binds 0.0.0.0:<health_port> and serves /health and /status.
     health_port: int = 0

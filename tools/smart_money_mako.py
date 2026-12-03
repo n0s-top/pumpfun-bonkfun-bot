@@ -15,6 +15,15 @@ clusters/snipers/devs/bots. This module is the offline version:
 
 A wallet set counts as alpha only if the test result survives best-trade removal
 and beats random. No funds move.
+
+Live-trader features modelled in backtest:
+  * position sizing by wallet score (score/100 multiplier, clamped [0.5, 1.5])
+  * wallet cooldown before copying the same wallet again
+  * max daily loss limit (stops opening new buys when breached)
+  * trailing stop (SL trails peak price)
+  * breakeven (SL moves to entry after +X% gain)
+  * max concurrent open positions
+  * max entry run-up filter
 """
 
 from __future__ import annotations
@@ -29,6 +38,7 @@ import urllib.request
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 from solders.pubkey import Pubkey
 
@@ -49,6 +59,10 @@ THREE_WS_LEADERBOARD = (
     "https://three.ws/api/pump/smart-money?leaderboard=1&limit=100&min_coins=4"
 )
 SMART_MONEY_API_ENDPOINTS = [THREE_WS_LEADERBOARD]
+
+# Position sizing: score/100 multiplier, clamped [0.5, 1.5]
+SCORE_MIN_MULTIPLIER = 0.5
+SCORE_MAX_MULTIPLIER = 1.5
 
 
 def normalize_mint(value: object) -> str | None:
@@ -98,6 +112,34 @@ def load_wallets_from_file(path: str) -> set[str]:
     return out
 
 
+def load_wallet_scores_from_file(path: str) -> dict[str, float]:
+    """Load wallet -> score mapping from a JSON file.
+
+    JSON: an object mapping wallet address to numeric score.
+    Returns an empty dict on any read/parse error.
+    """
+    out: dict[str, float] = {}
+    try:
+        with open(path, encoding="utf-8") as f:
+            raw = f.read().strip()
+    except (OSError, UnicodeDecodeError):
+        return out
+    if not raw:
+        return out
+    try:
+        data = json.loads(raw)
+        if isinstance(data, dict):
+            for k, v in data.items():
+                if isinstance(k, str) and k.strip():
+                    try:
+                        out[k.strip()] = float(v)
+                    except (TypeError, ValueError):
+                        continue
+    except json.JSONDecodeError:
+        pass
+    return out
+
+
 def iter_records(path: Path):
     with path.open("r", encoding="utf-8") as f:
         for line in f:
@@ -120,6 +162,24 @@ class Entry:
     real_sol_reserves: float = 0.0
     timestamp: float | None = None
     slot: int | None = None
+
+
+@dataclass
+class Position:
+    """An open copy position being tracked to exit."""
+
+    mint: str
+    user: str
+    entry_fill: float
+    entry_index: int
+    entry_timestamp: float | None
+    tp_price: float
+    sl_price: float
+    exit_index: int
+    size_sol: float
+    peak_price: float
+    model: CopyModel
+    breakeven_activated: bool = False
 
 
 def _parse_timestamp(value: object) -> float | None:
@@ -282,29 +342,84 @@ def select_wallets(
     top: int,
     min_score: float,
     wallets_file: str | None = None,
-) -> set[str]:
+    wallet_scores_file: str | None = None,
+) -> tuple[set[str], dict[str, float]]:
+    """Return (wallet set, wallet -> score mapping).
+
+    Score sources in priority order: wallet_scores_file (if provided),
+    API leaderboard scores, self-computed reputation, default 100.0.
+    """
     file_wallets = load_wallets_from_file(wallets_file) if wallets_file else set()
+    file_scores = load_wallet_scores_from_file(wallet_scores_file) if wallet_scores_file else {}
+
     if use_api:
         api = fetch_proven_wallets(limit=top * 2, min_score=min_score)
         if api:
-            # Use API-proven wallets directly. copy_backtest already filters
-            # by actual presence in the data, so no train-overlap pre-filter.
             combined = api | file_wallets
-            return set(list(combined)[:top])
+            selected = set(list(combined)[:top])
+            scores: dict[str, float] = {}
+            for w in selected:
+                if w in file_scores:
+                    scores[w] = file_scores[w]
+                else:
+                    scores[w] = 100.0
+            return selected, scores
     if file_wallets:
-        return set(list(file_wallets)[:top])
+        selected = set(list(file_wallets)[:top])
+        scores = {}
+        for w in selected:
+            if w in file_scores:
+                scores[w] = file_scores[w]
+            else:
+                scores[w] = 100.0
+        return selected, scores
     # fallback: self-computed reputation from the train window
     ranked = sorted(
         build_reputation(entries, judge(entries)).items(),
         key=lambda kv: kv[1].score(),
         reverse=True,
     )
-    return {w for w, _s in ranked[:top] if ranked and ranked[0][1].score() >= min_score}
+    selected = {
+        w for w, _s in ranked[:top] if ranked and ranked[0][1].score() >= min_score
+    }
+    scores = {w: s.score() for w, s in ranked if w in selected}
+    return selected, scores
+
+
+def _position_size_multiplier(
+    wallet: str, wallet_scores: dict[str, float], enabled: bool
+) -> float:
+    """Scale buy amount by wallet score (1.0 at score 100, clamped [0.5, 1.5])."""
+    if not enabled:
+        return 1.0
+    score = wallet_scores.get(wallet)
+    if score is None:
+        return 1.0
+    multiplier = score / 100.0
+    return max(SCORE_MIN_MULTIPLIER, min(SCORE_MAX_MULTIPLIER, multiplier))
+
+
+def _make_position_model(
+    base: CopyModel, size_sol: float
+) -> CopyModel:
+    """Build a CopyModel with the same cost params but a different size_sol."""
+    return CopyModel(
+        size_sol=size_sol,
+        fee=base.fee,
+        tip_sol=base.tip_sol,
+        buy_slippage=base.buy_slippage,
+        sell_slippage=base.sell_slippage,
+        impact_per_sol=base.impact_per_sol,
+        take_profit=base.take_profit,
+        stop_loss=base.stop_loss,
+        hold_seconds=base.hold_seconds,
+    )
 
 
 def copy_backtest(
     entries: list[Entry],
     proven: set[str],
+    wallet_scores: dict[str, float],
     size_sol: float,
     fee: float,
     tip_sol: float,
@@ -315,9 +430,19 @@ def copy_backtest(
     hold_seconds: float,
     max_entry_runup_pct: float | None = None,
     reference_prices: dict[str, float] | None = None,
+    cooldown_seconds: float = 0.0,
+    max_daily_loss_sol: float | None = None,
+    wallet_score_multiplier: bool = True,
+    trailing_stop_percentage: float | None = None,
+    breakeven_after_percentage: float | None = None,
+    max_open_positions: int = 1,
 ) -> tuple[int, int, float, list[float]]:
-    """Copy the first buy of each coin made by a proven wallet in `entries`."""
-    model = CopyModel(
+    """Copy the first buy of each coin made by a proven wallet in `entries`.
+
+    Models live-trader features: position sizing, cooldown, daily loss limit,
+    trailing stop, breakeven, max open positions.
+    """
+    base_model = CopyModel(
         size_sol=size_sol,
         fee=fee,
         tip_sol=tip_sol,
@@ -334,9 +459,14 @@ def copy_backtest(
         or max_entry_runup_pct < 0
     ):
         raise ValueError("max_entry_runup_pct must be finite and non-negative")
+
     seen: set[str] = set()
-    pending: list[dict] = []
+    pending: list[Position] = []
     first_prices = dict(reference_prices or {})
+    last_copy_by_wallet: dict[str, float] = {}
+    session_realized_pnl: float = 0.0
+    open_positions = 0
+
     for e in entries:
         reference_price = first_prices.setdefault(e.mint, e.price)
         if not e.is_buy or e.user not in proven or e.mint in seen:
@@ -345,19 +475,48 @@ def copy_backtest(
             1 + max_entry_runup_pct
         ):
             continue
+        # Cooldown check
+        if cooldown_seconds > 0:
+            last = last_copy_by_wallet.get(e.user)
+            if last is not None and e.timestamp is not None:
+                if e.timestamp - last < cooldown_seconds:
+                    continue
+        # Daily loss limit check
+        if max_daily_loss_sol is not None and session_realized_pnl <= -abs(
+            max_daily_loss_sol
+        ):
+            break
+        # Max open positions check
+        if open_positions >= max_open_positions:
+            continue
+        # Position sizing by wallet score
+        multiplier = _position_size_multiplier(
+            e.user, wallet_scores, wallet_score_multiplier
+        )
+        actual_size = size_sol * multiplier
+
+        pos_model = _make_position_model(base_model, actual_size)
+        fill = copy_entry_fill(e.price, pos_model)
+        tp_price, sl_price = copy_exit_thresholds(fill, pos_model)
         seen.add(e.mint)
-        fill = copy_entry_fill(e.price, model)
-        tp_price, sl_price = copy_exit_thresholds(fill, model)
+        open_positions += 1
+        last_copy_by_wallet[e.user] = (
+            e.timestamp if e.timestamp is not None else __import__("time").time()
+        )
         pending.append(
-            {
-                "mint": e.mint,
-                "entry_fill": fill,
-                "entry_index": e.index,
-                "entry_timestamp": e.timestamp,
-                "tp_price": tp_price,
-                "sl_price": sl_price,
-                "exit_index": e.index + int(hold_seconds / _AVG_SECONDS),
-            }
+            Position(
+                mint=e.mint,
+                user=e.user,
+                entry_fill=fill,
+                entry_index=e.index,
+                entry_timestamp=e.timestamp,
+                tp_price=tp_price,
+                sl_price=sl_price,
+                exit_index=e.index + int(hold_seconds / _AVG_SECONDS),
+                size_sol=actual_size,
+                peak_price=e.price,
+                model=pos_model,
+            )
         )
 
     wins = losses = 0
@@ -365,50 +524,83 @@ def copy_backtest(
     pnls: list[float] = []
     last_price: dict[str, float] = {}
     last_index: dict[str, int] = {}
+
     for e in entries:
         last_price[e.mint] = e.price
         last_index[e.mint] = e.index
+        current_price = e.price
+        current_time = e.timestamp if e.timestamp is not None else __import__("time").time()
+
         for pos in list(pending):
-            if pos["mint"] != e.mint or e.index <= pos["entry_index"]:
+            if pos.mint != e.mint or e.index <= pos.entry_index:
                 continue
-            price = e.price
-            if pos["entry_timestamp"] is not None and e.timestamp is not None:
-                age_reached = e.timestamp - pos["entry_timestamp"] >= hold_seconds
+            price = current_price
+
+            # Update peak price for trailing stop
+            if price > pos.peak_price:
+                pos.peak_price = price
+
+            # Breakeven: move SL to entry after +X% gain
+            effective_sl = pos.sl_price
+            if (
+                breakeven_after_percentage is not None
+                and not pos.breakeven_activated
+                and price >= pos.entry_fill * (1 + breakeven_after_percentage)
+            ):
+                effective_sl = pos.entry_fill
+                pos.breakeven_activated = True
+
+            # Trailing stop: SL trails peak price
+            if trailing_stop_percentage is not None:
+                trailing_sl = pos.peak_price * (1 - trailing_stop_percentage)
+                effective_sl = max(effective_sl, trailing_sl)
+
+            tp_hit = price >= pos.tp_price
+            sl_hit = price <= effective_sl
+            if pos.entry_timestamp is not None and e.timestamp is not None:
+                age_reached = e.timestamp - pos.entry_timestamp >= hold_seconds
             else:
-                age_reached = e.index >= pos["exit_index"]
-            tp_hit = price >= pos["tp_price"]
-            sl_hit = price <= pos["sl_price"]
+                age_reached = e.index >= pos.exit_index
+
             if not (tp_hit or sl_hit or age_reached):
                 continue
-            exit_price = price if tp_hit or sl_hit else last_price.get(e.mint, price)
-            pnl = copy_trade_pnl(pos["entry_fill"], exit_price, model)
+
+            exit_price = price if (tp_hit or sl_hit) else last_price.get(e.mint, price)
+            pnl = copy_trade_pnl(pos.entry_fill, exit_price, pos.model)
             net += pnl
             pnls.append(pnl)
+            session_realized_pnl += pnl
+            open_positions = max(0, open_positions - 1)
             if pnl > 0:
                 wins += 1
             else:
                 losses += 1
             pending.remove(pos)
+
     # close anything still open at end-of-data
     for pos in pending:
-        if last_index.get(pos["mint"], 0) <= pos["entry_index"]:
+        if last_index.get(pos.mint, 0) <= pos.entry_index:
             continue
-        price = last_price.get(pos["mint"], 0.0)
+        price = last_price.get(pos.mint, 0.0)
         if price <= 0:
             continue
-        pnl = copy_trade_pnl(pos["entry_fill"], price, model)
+        pnl = copy_trade_pnl(pos.entry_fill, price, pos.model)
         net += pnl
         pnls.append(pnl)
+        session_realized_pnl += pnl
+        open_positions = max(0, open_positions - 1)
         if pnl > 0:
             wins += 1
         else:
             losses += 1
+
     return wins, losses, net, pnls
 
 
 def random_baseline(
     entries: list[Entry],
     proven: set[str],
+    wallet_scores: dict[str, float],
     size_sol: float,
     fee: float,
     tip_sol: float,
@@ -419,6 +611,12 @@ def random_baseline(
     hold_seconds: float,
     max_entry_runup_pct: float | None = None,
     reference_prices: dict[str, float] | None = None,
+    cooldown_seconds: float = 0.0,
+    max_daily_loss_sol: float | None = None,
+    wallet_score_multiplier: bool = True,
+    trailing_stop_percentage: float | None = None,
+    breakeven_after_percentage: float | None = None,
+    max_open_positions: int = 1,
 ) -> tuple[int, int, float, list[float]]:
     """Copy the same number of random wallets from the same entries."""
     all_users = sorted({e.user for e in entries})
@@ -429,9 +627,11 @@ def random_baseline(
             key=lambda user: hashlib.sha256(f"baseline:{user}".encode()).digest(),
         )[:sample_size]
     )
+    rnd_scores = {u: wallet_scores.get(u, 100.0) for u in rnd}
     return copy_backtest(
         entries,
         rnd,
+        rnd_scores,
         size_sol,
         fee,
         tip_sol,
@@ -442,6 +642,12 @@ def random_baseline(
         hold_seconds,
         max_entry_runup_pct,
         reference_prices,
+        cooldown_seconds,
+        max_daily_loss_sol,
+        wallet_score_multiplier,
+        trailing_stop_percentage,
+        breakeven_after_percentage,
+        max_open_positions,
     )
 
 
@@ -478,6 +684,48 @@ def main() -> int:
         default=None,
         help="File of extra proven wallet addresses (JSON list or one-per-line text)",
     )
+    ap.add_argument(
+        "--wallet-scores-file",
+        type=str,
+        default=None,
+        help="JSON file mapping wallet address to numeric score for position sizing",
+    )
+    ap.add_argument(
+        "--cooldown-seconds",
+        type=float,
+        default=300.0,
+        help="Seconds before copying the same wallet again (0 disables)",
+    )
+    ap.add_argument(
+        "--max-daily-loss",
+        type=float,
+        default=None,
+        help="Stop opening new buys when session realized PnL <= this (SOL)",
+    )
+    ap.add_argument(
+        "--no-wallet-score-multiplier",
+        action="store_true",
+        default=False,
+        help="Disable position sizing by wallet score",
+    )
+    ap.add_argument(
+        "--trailing-stop",
+        type=float,
+        default=None,
+        help="Trailing stop percentage (e.g. 0.15 = 15% below peak)",
+    )
+    ap.add_argument(
+        "--breakeven-after",
+        type=float,
+        default=None,
+        help="Move SL to entry after +X% gain (e.g. 0.5 = 50%)",
+    )
+    ap.add_argument(
+        "--max-open-positions",
+        type=int,
+        default=1,
+        help="Maximum concurrent open positions",
+    )
     args = ap.parse_args()
 
     entries = load_entries(Path(args.path), args.max_lines)
@@ -493,8 +741,13 @@ def main() -> int:
     for entry in train:
         first_seen_prices.setdefault(entry.mint, entry.price)
 
-    proven = select_wallets(
-        train, args.use_api, args.top, args.min_score, args.wallets_file
+    proven, wallet_scores = select_wallets(
+        train,
+        args.use_api,
+        args.top,
+        args.min_score,
+        args.wallets_file,
+        args.wallet_scores_file,
     )
     print(f"entries={len(with_wallet)} train={len(train)} test={len(test)}")
     print(f"proven_wallets={len(proven)}")
@@ -502,6 +755,7 @@ def main() -> int:
     w, l, net, pnls = copy_backtest(
         test,
         proven,
+        wallet_scores,
         args.size,
         args.fee,
         args.tip,
@@ -512,6 +766,12 @@ def main() -> int:
         args.hold_seconds,
         args.max_entry_runup_pct,
         first_seen_prices,
+        args.cooldown_seconds,
+        args.max_daily_loss,
+        not args.no_wallet_score_multiplier,
+        args.trailing_stop,
+        args.breakeven_after,
+        args.max_open_positions,
     )
     best = max(pnls) if pnls else 0.0
     print(
@@ -522,6 +782,7 @@ def main() -> int:
     w2, l2, net2, pnls2 = random_baseline(
         test,
         proven,
+        wallet_scores,
         args.size,
         args.fee,
         args.tip,
@@ -532,6 +793,12 @@ def main() -> int:
         args.hold_seconds,
         args.max_entry_runup_pct,
         first_seen_prices,
+        args.cooldown_seconds,
+        args.max_daily_loss,
+        not args.no_wallet_score_multiplier,
+        args.trailing_stop,
+        args.breakeven_after,
+        args.max_open_positions,
     )
     print(f"random copy test: n={len(pnls2)} wins={w2} losses={l2} net={net2:.6f}")
     return 0

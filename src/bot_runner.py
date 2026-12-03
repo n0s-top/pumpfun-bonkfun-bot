@@ -104,7 +104,7 @@ def _stop_on_sigterm() -> None:
     signal.signal(signal.SIGTERM, on_sigterm)
 
 
-def _run_bot(config_path: str, positions_file: str | None) -> bool:
+def _run_bot(config_path: str, positions_file: str | None = None, dry_run: bool = False) -> bool:
     """`asyncio.run(start_bot(...))`, cancellable by SIGTERM.
 
     Raises:
@@ -114,7 +114,7 @@ def _run_bot(config_path: str, positions_file: str | None) -> bool:
     async def run() -> bool:
         _running.append(asyncio.current_task())
         try:
-            return await start_bot(config_path, positions_file)
+            return await start_bot(config_path, positions_file, dry_run=dry_run)
         finally:
             _running.pop()
 
@@ -197,12 +197,13 @@ def positions_file_for(name: str | None, config_file: str | None = None) -> str 
 
 
 def build_trader_settings(
-    cfg: dict, platform: Platform, positions_file: str | None = None
+    cfg: dict, platform: Platform, positions_file: str | None = None, dry_run: bool = False
 ) -> TraderSettings:
     """Turn a loaded bot config into the trader's settings, filling in defaults.
 
     `positions_file` overrides the one named after the bot.
     """
+    env_dry_run = os.environ.get("PUMPBOT_DRY_RUN", "").lower() in ("1", "true", "yes")
     return TraderSettings(
         # Connection settings
         rpc_endpoint=cfg["rpc_endpoint"],
@@ -311,6 +312,8 @@ def build_trader_settings(
         max_rps=cfg.get("node", {}).get("max_rps", 25),
         # HTTP health check server
         health_port=cfg.get("health", {}).get("port", 0),
+        # Dry-run / paper trading
+        dry_run=dry_run or env_dry_run,
         # Open positions, resumed on the next start
         positions_file=positions_file or positions_file_for(cfg.get("name")),
     )
@@ -350,7 +353,7 @@ def log_private_key_wallet(cfg: dict) -> None:
     logger.info(f"Wallet {pubkey} from private_key")
 
 
-async def start_bot(config_path: str, positions_file: str | None = None) -> bool:
+async def start_bot(config_path: str, positions_file: str | None = None, dry_run: bool = False) -> bool:
     """Start the bot configured in `config_path` and run it until it ends.
 
     A bot that cannot run (config, platform, keystore, `rpc_endpoint`) logs one
@@ -370,7 +373,7 @@ async def start_bot(config_path: str, positions_file: str | None = None) -> bool
     console.set_bot_name(cfg["name"])
     handler = setup_logging(cfg["name"])
     try:
-        return await _start_loaded(cfg, positions_file)
+        return await _start_loaded(cfg, positions_file, dry_run)
     finally:
         # Bots in the main process run one after another: the next one's lines
         # go to its own file, not this one's too.
@@ -379,7 +382,7 @@ async def start_bot(config_path: str, positions_file: str | None = None) -> bool
             handler.close()
 
 
-async def _start_loaded(cfg: dict, positions_file: str | None) -> bool:
+async def _start_loaded(cfg: dict, positions_file: str | None, dry_run: bool = False) -> bool:
     """`start_bot` once the config has loaded and the bot's log file is set up.
 
     A bot whose positions file another bot or `pump_bot_positions sell-all` is
@@ -387,7 +390,7 @@ async def _start_loaded(cfg: dict, positions_file: str | None) -> bool:
     """
     path = positions_file or positions_file_for(cfg.get("name"))
     if path is None:
-        return await _start_unlocked(cfg, positions_file)
+        return await _start_unlocked(cfg, positions_file, dry_run)
     lock = RunLock(path)
     try:
         acquired = lock.acquire()
@@ -404,12 +407,12 @@ async def _start_loaded(cfg: dict, positions_file: str | None) -> bool:
         )
         return False
     try:
-        return await _start_unlocked(cfg, positions_file)
+        return await _start_unlocked(cfg, positions_file, dry_run)
     finally:
         lock.release()
 
 
-async def _start_unlocked(cfg: dict, positions_file: str | None) -> bool:
+async def _start_unlocked(cfg: dict, positions_file: str | None, dry_run: bool = False) -> bool:
     print_config_summary(cfg)
     session.start(cfg["name"])
 
@@ -445,7 +448,7 @@ async def _start_unlocked(cfg: dict, positions_file: str | None) -> bool:
         return False
 
     # Build trader settings once; both trader types consume them.
-    settings = build_trader_settings(cfg, platform, positions_file)
+    settings = build_trader_settings(cfg, platform, positions_file, dry_run=dry_run)
 
     # Initialize trader: UniversalTrader for the default strategy,
     # SmartMoneyCopyTrader for the smart-money-copy strategy.
@@ -479,18 +482,20 @@ async def _start_unlocked(cfg: dict, positions_file: str | None) -> bool:
     return not trader.stopped_on_error
 
 
-def run_bot_process(config_path, positions_file: str | None = None):
+def run_bot_process(config_path, positions_file: str | None = None, dry_run: bool = False):
     """A bot's own process: exit 1 unless it ran normally, 130 on Ctrl+C.
 
     143 on SIGTERM. Nothing may escape: multiprocessing prints an uncaught
     error unmasked.
     """
+    if dry_run:
+        os.environ["PUMPBOT_DRY_RUN"] = "1"
     # A forked bot process starts with copies of its parent's lists.
     _children.clear()
     _terminated.clear()
     _stop_on_sigterm()
     try:
-        ran = _run_bot(config_path, positions_file)
+        ran = _run_bot(config_path, positions_file, dry_run=dry_run)
     except KeyboardInterrupt:
         sys.exit(_interrupted_status())
     except Exception:
@@ -585,7 +590,7 @@ def _shared_positions_files(bots: list[tuple[Path, dict]]) -> dict[Path, str]:
     return own
 
 
-def run_all_bots(config: str | None = None) -> bool:
+def run_all_bots(config: str | None = None, dry_run: bool = False) -> bool:
     """Run all bots defined in YAML files in the 'bots' directory.
 
     Args:
@@ -665,7 +670,7 @@ def run_all_bots(config: str | None = None) -> bool:
                 )
                 p = multiprocessing.Process(
                     target=run_bot_process,
-                    args=(str(file), positions_file),
+                    args=(str(file), positions_file, dry_run),
                     name=f"bot-{bot_name}",
                 )
                 p.start()
@@ -675,7 +680,7 @@ def run_all_bots(config: str | None = None) -> bool:
                 logging.info(
                     f"Starting bot '{bot_name}' ({platform.value}) in main process"
                 )
-                if not _run_bot(str(file), positions_file):
+                if not _run_bot(str(file), positions_file, dry_run=dry_run):
                     all_ok = False
 
         except Exception as e:
@@ -717,6 +722,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         metavar="FILE",
         help="run only the bot configured in FILE",
     )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        default=False,
+        help="paper trading: simulate buys/sells without sending transactions",
+    )
     return parser.parse_args(argv)
 
 
@@ -755,7 +766,7 @@ def main(argv: list[str] | None = None) -> None:
         logging.warning(f"Could not load platform information: {e}")
 
     try:
-        all_ok = run_all_bots(args.config)
+        all_ok = run_all_bots(args.config, dry_run=args.dry_run)
     except KeyboardInterrupt:
         # The trader already shut down cleanly; a traceback would add nothing.
         sys.exit(_interrupted_status())

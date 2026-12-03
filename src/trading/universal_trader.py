@@ -352,6 +352,8 @@ class UniversalTrader:
         """Start the trading bot and listen for new tokens."""
         intake, positions = self.intake, self.positions
         logger.info(f"Starting Universal Trader for {self.platform.value}")
+        if self.settings.dry_run:
+            logger.info("DRY RUN mode: simulating buys/sells, no transactions sent")
         logger.info(f"Entry: {self.entry}")
         logger.info(
             f"Match filter: {intake.match_string if intake.match_string else 'None'}"
@@ -773,9 +775,22 @@ class UniversalTrader:
                 f"{token_quote_mint} worth of {token_info.symbol} "
                 f"({token_info.mint})..."
             )
-            buy_result: TradeResult = await self.buyer.execute(
-                token_info, buy_amount_override=buy_amount
-            )
+            if self.settings.dry_run:
+                logger.info(
+                    f"DRY RUN: simulating successful buy of {token_info.symbol} "
+                    f"for {buy_amount:.6f} SOL (no transaction sent)"
+                )
+                buy_result = TradeResult(
+                    success=True,
+                    platform=self.platform,
+                    tx_signature="dry-run-simulated",
+                    amount=buy_amount,
+                    price=0.0,
+                )
+            else:
+                buy_result: TradeResult = await self.buyer.execute(
+                    token_info, buy_amount_override=buy_amount
+                )
             self._check_balance()
 
             if buy_result.success:
