@@ -50,7 +50,7 @@ smart_money:
 
 # Trade execution: amount per trade and acceptable price deviation
 trade:
-  buy_amount: 0.05 # Amount of SOL to spend when buying (in SOL)
+  buy_amount: 0.02 # Amount of SOL to spend when buying (in SOL)
   buy_slippage: 0.01 # Maximum acceptable price deviation (1%)
   sell_slippage: 0.01
 
@@ -69,9 +69,9 @@ trade:
   trailing_stop_percentage: 0.10
   # Breakeven: move SL to entry after +X% gain (0.5 = 50% gain).
   breakeven_after_percentage: 0.5
-  # Max concurrent open positions; the dominant PnL lever. 0.05 SOL each:
-  # 50 -> 2.5 SOL max exposure, 100 -> 5 SOL. Higher = more edge captured.
-  max_open_positions: 50
+  # Max concurrent open positions; the dominant PnL lever. 0.02 SOL each:
+  # 20 -> 0.4 SOL max exposure (fits 1 SOL wallet, ~0.6 SOL fee/slippage buffer).
+  max_open_positions: 20
 
   # EXTREME FAST mode: skip the curve-stabilization wait and the price check,
   # buying a fixed token amount instead. Faster, but you don't learn the price
