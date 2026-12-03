@@ -110,6 +110,9 @@ class TraderSettings:
     # SOL the wallet must hold for the bot to buy; below it, open positions
     # still run to their exit. None: no floor.
     min_wallet_balance: float | None = None
+    # Fraction of the wallet's initial SOL the bot may deploy (0.8 = 80%); new
+    # buys stop once the balance falls below the rest. None: no cap.
+    max_balance_usage_pct: float | None = None
     # Stop opening new buys once realized session loss hits this (SOL). None: off.
     max_daily_loss_sol: float | None = None
     # Stop opening new buys once equity falls this far from its session peak (SOL).

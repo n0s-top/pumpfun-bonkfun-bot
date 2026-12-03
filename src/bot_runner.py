@@ -270,6 +270,7 @@ def build_trader_settings(
         ),
         max_open_positions=cfg["trade"].get("max_open_positions", 1),
         min_wallet_balance=cfg["trade"].get("min_wallet_balance"),
+        max_balance_usage_pct=cfg["trade"].get("max_balance_usage_pct"),
         max_daily_loss_sol=cfg["trade"].get("max_daily_loss_sol"),
         max_drawdown_sol=cfg["trade"].get("max_drawdown_sol"),
         position_size_equity_pct=cfg["trade"].get("position_size_equity_pct"),

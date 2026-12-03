@@ -53,9 +53,10 @@ trade:
   buy_amount: 0.05 # Amount of SOL to spend when buying (in SOL)
   buy_slippage: 0.01 # Maximum acceptable price deviation (1%)
   sell_slippage: 0.01
-  # Stop opening new copy buys when the wallet drops below this (SOL); open
-  # positions are still sold. 0.2 of a 1 SOL wallet = stop once ~80% is used.
-  min_wallet_balance: 0.2
+  # Deploy at most this fraction of the wallet's initial SOL; new copy buys
+  # stop once the balance falls below the rest (open positions still sell).
+  # 0.8 = only 80% of capital in play, whatever the wallet size.
+  max_balance_usage_pct: 0.8
 
   # Exit strategy configuration (TP / SL / hold-time cap)
   exit_strategy: "tp_sl"
@@ -73,7 +74,7 @@ trade:
   # Breakeven: move SL to entry after +X% gain (0.5 = 50% gain).
   breakeven_after_percentage: 0.5
   # Max concurrent open positions; the dominant PnL lever. 0.05 SOL each:
-  # 50 -> 2.5 SOL max exposure; min_wallet_balance caps actual spend at 80%.
+  # 50 -> 2.5 SOL max exposure; max_balance_usage_pct caps actual spend at 80%.
   max_open_positions: 50
 
   # EXTREME FAST mode: skip the curve-stabilization wait and the price check,

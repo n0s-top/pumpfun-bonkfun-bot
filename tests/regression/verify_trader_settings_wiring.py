@@ -95,6 +95,7 @@ FULL_CONFIG = {
         "max_exit_sell_attempts": 4,
         "max_open_positions": 6,
         "min_wallet_balance": 0.75,
+        "max_balance_usage_pct": 0.8,
         "max_daily_loss_sol": 0.5,
         "max_drawdown_sol": 1.0,
         "position_size_equity_pct": 0.1,
@@ -188,6 +189,7 @@ EXPECTED_FULL = {
     "max_exit_sell_attempts": 4,
     "max_open_positions": 6,
     "min_wallet_balance": 0.75,
+    "max_balance_usage_pct": 0.8,
     "max_daily_loss_sol": 0.5,
     "max_drawdown_sol": 1.0,
     "position_size_equity_pct": 0.1,
@@ -265,6 +267,7 @@ EXPECTED_DEFAULTS = {
     "max_exit_sell_attempts": 3,
     "max_open_positions": 1,
     "min_wallet_balance": None,
+    "max_balance_usage_pct": None,
     "max_daily_loss_sol": None,
     "max_drawdown_sol": None,
     "position_size_equity_pct": None,
@@ -460,6 +463,7 @@ def check_c_parts_get_their_settings() -> bool:
             trader.quote_amounts,
             trader.settings is settings,
             trader.min_wallet_balance,
+            trader.max_balance_usage_pct,
         ),
     }
     expected = {
@@ -520,7 +524,7 @@ def check_c_parts_get_their_settings() -> bool:
             True,
             str(Path("positions/wired-bot.json")),
         ),
-        "coordinator": (True, 3, 5, True, quote_amounts, True, 0.75),
+        "coordinator": (True, 3, 5, True, quote_amounts, True, 0.75, 0.8),
     }
     problems = _mismatches(got, expected)
     for problem in problems:

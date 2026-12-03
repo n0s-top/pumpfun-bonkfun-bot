@@ -132,6 +132,11 @@ class UniversalTrader:
     _LOW_BALANCE_RECHECK = 10.0
     #: Whether the last balance read was below `min_wallet_balance`.
     _below_min_balance = False
+    #: The wallet's SOL at the first balance read; the base for a usage-pct cap.
+    _initial_balance_sol: float | None = None
+    #: Fraction of initial SOL the bot may deploy; None: no cap. Instance-set in
+    #: __init__; the class default keeps `object.__new__` stubs working.
+    max_balance_usage_pct: float | None = None
     _has_chain_checks = False
     _balance_read: asyncio.Task | None = None
     _balance_read_at = float("-inf")
@@ -308,6 +313,7 @@ class UniversalTrader:
         self.wait_time_before_new_token = settings.wait_time_before_new_token
         self.yolo_mode = settings.yolo_mode
         self.min_wallet_balance = settings.min_wallet_balance
+        self.max_balance_usage_pct = settings.max_balance_usage_pct
         # Hedge-fund risk engine: kill switches + equity-capped sizing.
         self.risk_engine = RiskEngine(
             max_daily_loss_sol=settings.max_daily_loss_sol,
@@ -471,7 +477,7 @@ class UniversalTrader:
             recheck: The wallet was below the floor: read again only once
                 `_LOW_BALANCE_RECHECK` seconds have passed since the last read
         """
-        if self.min_wallet_balance is None:
+        if self.min_wallet_balance is None and self.max_balance_usage_pct is None:
             return
         if self._balance_read is not None and not self._balance_read.done():
             return
@@ -480,13 +486,24 @@ class UniversalTrader:
             return
         self._balance_read = asyncio.create_task(self._read_balance())
 
-    async def _read_balance(self) -> None:
-        """Compare the wallet's SOL with `min_wallet_balance`; never raises.
+    def _effective_min_balance(self) -> float | None:
+        """SOL floor for new buys: usage-pct of initial capital, else the fixed one."""
+        if (
+            self.max_balance_usage_pct is not None
+            and self._initial_balance_sol is not None
+        ):
+            return self._initial_balance_sol * (1.0 - self.max_balance_usage_pct)
+        return self.min_wallet_balance
 
-        Logs once when the wallet falls below it, and once when it is back
-        above. A failed read keeps the last answer.
+    async def _read_balance(self) -> None:
+        """Compare the wallet's SOL with the floor; never raises.
+
+        The floor is `max_balance_usage_pct` of the initial balance when set
+        (captured on the first read), else `min_wallet_balance`. Logs once when
+        the wallet falls below it, and once when it is back above. A failed read
+        keeps the last answer.
         """
-        if self.min_wallet_balance is None:
+        if self.min_wallet_balance is None and self.max_balance_usage_pct is None:
             return
         self._balance_read_at = asyncio.get_running_loop().time()
         try:
@@ -495,18 +512,42 @@ class UniversalTrader:
             logger.warning(f"Could not read the wallet's balance: {e!s}")
             return
         sol = lamports_to_sol(balance)
-        below = sol < self.min_wallet_balance
+        if self.max_balance_usage_pct is not None and self._initial_balance_sol is None:
+            self._initial_balance_sol = sol
+        floor = self._effective_min_balance()
+        if floor is None:
+            return
+        below = sol < floor
         if below and not self._below_min_balance:
-            logger.warning(
-                f"Wallet holds {sol:.6f} SOL, below trade.min_wallet_balance "
-                f"{self.min_wallet_balance} SOL: no new buys; open positions still "
-                f"run to their exit"
-            )
+            if (
+                self.max_balance_usage_pct is not None
+                and self._initial_balance_sol is not None
+            ):
+                logger.warning(
+                    f"Wallet holds {sol:.6f} SOL, below the "
+                    f"{self.max_balance_usage_pct:.0%} usage cap (floor "
+                    f"{floor:.6f} of {self._initial_balance_sol:.6f} initial SOL): "
+                    f"no new buys; open positions still run to their exit"
+                )
+            else:
+                logger.warning(
+                    f"Wallet holds {sol:.6f} SOL, below trade.min_wallet_balance "
+                    f"{floor} SOL: no new buys; open positions still run to their exit"
+                )
         elif self._below_min_balance and not below:
-            logger.info(
-                f"Wallet holds {sol:.6f} SOL, back above trade.min_wallet_balance: "
-                f"buying again"
-            )
+            if (
+                self.max_balance_usage_pct is not None
+                and self._initial_balance_sol is not None
+            ):
+                logger.info(
+                    f"Wallet holds {sol:.6f} SOL, back above the "
+                    f"{self.max_balance_usage_pct:.0%} usage cap: buying again"
+                )
+            else:
+                logger.info(
+                    f"Wallet holds {sol:.6f} SOL, back above "
+                    f"trade.min_wallet_balance: buying again"
+                )
         self._below_min_balance = below
 
     async def _read_given_up_rent(self) -> None:
@@ -736,7 +777,7 @@ class UniversalTrader:
             if self._below_min_balance:
                 logger.debug(
                     f"Not buying {token_info.symbol}: the wallet is below "
-                    f"trade.min_wallet_balance"
+                    f"the buy floor (min_wallet_balance / max_balance_usage_pct)"
                 )
                 self._check_balance(recheck=True)
                 return

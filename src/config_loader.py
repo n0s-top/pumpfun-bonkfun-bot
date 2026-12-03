@@ -80,6 +80,13 @@ CONFIG_VALIDATION_RULES = [
         "trade.min_wallet_balance must be a non-negative number of SOL",
     ),
     (
+        "trade.max_balance_usage_pct",
+        (int, float),
+        0,
+        1,
+        "trade.max_balance_usage_pct must be a fraction between 0 and 1",
+    ),
+    (
         "health.port",
         int,
         0,
