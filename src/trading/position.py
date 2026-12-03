@@ -18,6 +18,7 @@ class ExitReason(Enum):
     TRAILING_STOP = "trailing_stop"
     BREAKEVEN = "breakeven"
     TIME_STOP = "time_stop"
+    SOURCE_SELL = "source_sell"
     MANUAL = "manual"
 
 
@@ -35,6 +36,8 @@ class Position:
     entry_time: datetime
     #: `quantity` in raw token units, exact; the sell uses it when known.
     quantity_raw: int | None = None
+    #: Wallet address that was copied for this position
+    source_wallet: str = ""
 
     # Exit conditions
     take_profit_price: float | None = None
@@ -70,6 +73,7 @@ class Position:
         trailing_stop_percentage: float | None = None,
         breakeven_after_percentage: float | None = None,
         time_stop_seconds: int | None = None,
+        source_wallet: str = "",
     ) -> "Position":
         """Create a position from a successful buy transaction.
 
@@ -111,6 +115,7 @@ class Position:
             breakeven_after_percentage=breakeven_after_percentage,
             time_stop_seconds=time_stop_seconds,
             peak_price=entry_price,
+            source_wallet=source_wallet,
         )
 
     def should_exit(self, current_price: float) -> tuple[bool, ExitReason | None]:
@@ -133,8 +138,11 @@ class Position:
         # Breakeven: move stop-loss to entry after enough gain.
         if (
             self.breakeven_after_percentage is not None
-            and current_price >= self.entry_price * (1 + self.breakeven_after_percentage)
-            and (self.stop_loss_price is None or self.stop_loss_price < self.entry_price)
+            and current_price
+            >= self.entry_price * (1 + self.breakeven_after_percentage)
+            and (
+                self.stop_loss_price is None or self.stop_loss_price < self.entry_price
+            )
         ):
             self.stop_loss_price = self.entry_price
 
@@ -142,7 +150,12 @@ class Position:
             return True, ExitReason.TAKE_PROFIT
 
         if self.stop_loss_price and current_price <= self.stop_loss_price:
-            return True, ExitReason.BREAKEVEN if self.stop_loss_price == self.entry_price else ExitReason.STOP_LOSS
+            return (
+                True,
+                ExitReason.BREAKEVEN
+                if self.stop_loss_price == self.entry_price
+                else ExitReason.STOP_LOSS,
+            )
 
         if (
             self.trailing_stop_percentage is not None

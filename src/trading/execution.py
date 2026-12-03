@@ -7,9 +7,10 @@ the bot. The trader feeds them real pool state and timing measurements.
 
 from __future__ import annotations
 
+import math
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from time import monotonic
-from typing import Callable
 
 
 def slippage_pct(
@@ -37,6 +38,42 @@ def slippage_pct(
     if spot_price <= 0:
         return 0.0
     return (avg_price / spot_price) - 1.0
+
+
+def max_size_for_impact(
+    pool_sol: float,
+    pool_tokens: float,
+    max_impact: float,
+    *,
+    fee_rate: float = 0.0125,
+    iterations: int = 60,
+) -> float:
+    """Largest buy whose constant-product impact stays at or below `max_impact`.
+
+    The impact rises monotonically with the input, so a bisection on the trade
+    size answers exactly. Returns 0.0 when the pool is unusable or the cap is
+    not positive, and a size beyond the pool is never returned.
+    """
+    if (
+        pool_sol <= 0
+        or pool_tokens <= 0
+        or max_impact <= 0
+        or max_impact >= 1
+        or not all(math.isfinite(value) for value in (pool_sol, pool_tokens, max_impact))
+    ):
+        return 0.0
+    if slippage_pct(pool_sol, pool_tokens, 1e-12, fee_rate=fee_rate) > max_impact:
+        return 0.0
+    low, high = 0.0, pool_sol
+    if slippage_pct(pool_sol, pool_tokens, high, fee_rate=fee_rate) <= max_impact:
+        return high
+    for _ in range(iterations):
+        mid = (low + high) / 2.0
+        if slippage_pct(pool_sol, pool_tokens, mid, fee_rate=fee_rate) <= max_impact:
+            low = mid
+        else:
+            high = mid
+    return low
 
 
 def retry_allowed(

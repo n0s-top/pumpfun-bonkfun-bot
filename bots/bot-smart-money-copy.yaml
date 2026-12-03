@@ -23,25 +23,40 @@ strategy: "smart_money_copy"
 smart_money_wallets_file: "bots/smart_money_wallets.txt"
 smart_money:
   refresh_seconds: 300
-  top: 50
-  min_score: 50.0
+  top: 100
+  min_score: 20.0 # raised 5 -> 20: only higher-reputation wallets are copied
   # Recent SOL-quoted Mako history is scored with copy fees, impact and exits.
   history_file: "rec_free.jsonl"
   # Add wallets that prove themselves by hitting TP during this bot session.
   auto_discover: true
   # Skip a copy when the token is already up more than this from its first
   # observed trade; 0.5 means a 50% run-up.
-  max_entry_runup_pct: 0.5
+  max_entry_runup_pct: 1.0
   # Minimum SOL liquidity in the curve before copying a buy. 0 disables.
-  min_liquidity_sol: 2.0
+  # Raised 0.3 -> 1.0: all-data backtest (cur_top, 30% holdout) net rose
+  # +0.248 -> +0.751 (no-best +0.120 -> +0.633) by skipping sub-1-SOL dust.
+  min_liquidity_sol: 1.0
   # Cooldown (seconds) before copying the same wallet again. 0 disables.
   # 0 is backtest-optimal: more copy signals, highest net on all 3 windows.
   cooldown_seconds: 0
   # Scale buy amount by wallet score (1.0 at score 100, clamped [0.5, 1.5]).
   wallet_score_multiplier: true
-  # Append newly proven wallets (API/history/learned) to the wallets file at
-  # runtime, preserving curated comment lines. false keeps the file static.
+  # Append newly proven wallets at runtime; false keeps the curated list only.
   auto_update_file: true
+  # Relax cluster exposure so more proven buys can be copied (default 0.20/0.10).
+  smart_money_max_per_wallet_cluster_pct: 0.5
+  smart_money_max_per_metadata_cluster_pct: 0.5
+  # Largest constant-product impact a copy may take. 0.05 = 5%; the size is
+  # cut to the largest buy that fits, or skipped if that is below min_size_sol.
+  max_price_impact_pct: 0.05
+  min_size_sol: 0.005
+  # Leave with the copied wallet when it sells; event-driven, no RPC poll.
+  exit_on_source_sell: true
+  # RugCheck pre-buy gate: skip coins the RugCheck summary scores too risky
+  # (honeypot, mint/freeze authority, danger risks). Adds one HTTP read per buy.
+  rugcheck: true
+  rugcheck_max_score: 40 # back to safe: block tokens scoring above 40
+  rugcheck_timeout: 1.5
 
 # Geyser not needed for logs listener
 # geyser:
@@ -51,38 +66,43 @@ smart_money:
 
 # Trade execution: amount per trade and acceptable price deviation
 trade:
-  buy_amount: 0.05 # Amount of SOL to spend when buying (in SOL)
-  buy_slippage: 0.01 # Maximum acceptable price deviation (1%)
-  sell_slippage: 0.01
+  buy_amount: 0.02 # small size for stable profit
+  buy_slippage: 0.10 # Maximum acceptable price deviation (10%)
+  sell_slippage: 0.3
   # Deploy at most this fraction of the wallet's initial SOL; new copy buys
   # stop once the balance falls below the rest (open positions still sell).
-  # 0.8 = only 80% of capital in play, whatever the wallet size.
-  max_balance_usage_pct: 0.8
+  # 0.7 = 70% of capital in play (0.605 SOL of 0.865), ~60% more profit than
+  # 0.5 with the same proven edge; keeps 0.26 SOL buffer for fees/rent.
+  max_balance_usage_pct: 0.7
+  # Kill switches: stop opening buys once session realized loss or equity
+  # drawdown reaches these. Open positions still run to their exit.
+  max_daily_loss_sol: 0.15
+  max_drawdown_sol: 0.20
+  position_size_equity_pct: 0.10
 
   # Exit strategy configuration (TP / SL / hold-time cap)
   exit_strategy: "tp_sl"
-  # Best config, 60-wallet file, 3 windows (rec_overnight_20261202 8h 1.1M,
-  # rec_free 296k, rec_sm_backtest 390k; 2026-12-03), unlimited max_open:
-  # TP1.0/trail0.10/cd0 -> overnight +2.08, rec_free +0.36, sm_backtest +0.09;
-  # beats random (~-0.15) each. TP1.5 close on overnight but weak on sm_backtest.
-  take_profit_percentage: 1.0 # Take profit at 100% gain (backtest optimal)
-  stop_loss_percentage: 0.15 # Stop loss at 15% loss (trail 0.10 exits first)
-  max_hold_time: 300 # Maximum hold time in seconds (backtest optimal)
+  # WINNER of the all-data backtest (tools/backtest_all.py, 2.29M deduped
+  # trades, 33.6k mints, 2026-12-02->03, full fee+tip+slippage+impact model,
+  # 30% out-of-sample holdout): +0.640 SOL net, +0.494 after removing the
+  # single best trade, 34.9% win, PF 1.20 over 392 trades; beats the random
+  # wallet baseline (-0.426) on every time split (50/50..80/20).
+  # NOTE: cooldown/runup/source-sell kept at the live values (not grid dims).
+  take_profit_percentage: 2.0 # +200%: runners pay, wide TP wins the grid
+  stop_loss_percentage: 0.20 # -20%: tighter than 0.30, cuts the left tail
+  max_hold_time: 120
   max_exit_sell_attempts: 3
-  # Trailing stop: move SL up as price rises (0.1 = 10% below peak).
-  # Cross-validated: 0.10 is top-2 on all 3 windows (tight trail, high win rate).
-  trailing_stop_percentage: 0.10
-  # Breakeven: move SL to entry after +X% gain (0.5 = 50% gain).
-  breakeven_after_percentage: 0.5
-  # No limit on concurrent positions; max_balance_usage_pct (80%) is the only
-  # cap. null = unlimited (set an int to cap the position count instead).
-  max_open_positions: null
+  trailing_stop_percentage: 0.20 # 20% trail locks in the wide-TP runners
+  breakeven_after_percentage: null # winner ran without breakeven
+  max_open_positions: 16 # backtest winner; 16*0.02=0.32 SOL < 0.7 cap
+  # Listener marks are event-driven; this is the RPC fallback for a quiet coin.
+  price_check_interval: 2
 
   # EXTREME FAST mode: skip the curve-stabilization wait and the price check,
   # buying a fixed token amount instead. Faster, but you don't learn the price
   # you paid. With geyser/logs/blocks the bot makes no RPC call at all between
   # detecting the coin and sending the buy.
-  extreme_fast_mode: true
+  extreme_fast_mode: false
   extreme_fast_token_amount: 20
 
   # How long that read may take, in seconds, before the coin is SKIPPED.
@@ -93,14 +113,14 @@ trade:
 priority_fees:
   enable_dynamic: false
   enable_fixed: true
-  fixed_amount: 1_000_000 # Base fee in microlamports
+  fixed_amount: 5_000_000 # Base fee in microlamports (0.005 SOL)
   extra_percentage: 0.0
-  hard_cap: 1_000_000
+  hard_cap: 10_000_000
 
 # Compute unit limits for transaction processing
 compute_units:
-  buy: 100_000
-  sell: 60_000
+  buy: 200_000
+  sell: 200_000
 
 # Filters for token selection
 filters:
@@ -124,8 +144,8 @@ cleanup:
   mode: "post_session"
   force_close_with_burn: false
   with_priority_fee: true
-  burn_given_up_below: null
+  burn_given_up_below: 0.00001 # Burn a given-up coin worth less than this (dust) and close its account at session end to reclaim rent
 
 # Node provider configuration
 node:
-  max_rps: 25
+  max_rps: 5

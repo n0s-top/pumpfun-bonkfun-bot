@@ -247,6 +247,22 @@ def build_trader_settings(
         smart_money_auto_update_file=cfg.get("smart_money", {}).get(
             "auto_update_file", True
         ),
+        smart_money_max_price_impact_pct=cfg.get("smart_money", {}).get(
+            "max_price_impact_pct", 0.05
+        ),
+        smart_money_exit_on_source_sell=cfg.get("smart_money", {}).get(
+            "exit_on_source_sell", True
+        ),
+        smart_money_min_size_sol=cfg.get("smart_money", {}).get(
+            "min_size_sol", 0.005
+        ),
+        smart_money_rugcheck=cfg.get("smart_money", {}).get("rugcheck", False),
+        smart_money_rugcheck_max_score=cfg.get("smart_money", {}).get(
+            "rugcheck_max_score", 40.0
+        ),
+        smart_money_rugcheck_timeout=cfg.get("smart_money", {}).get(
+            "rugcheck_timeout", 1.5
+        ),
         # Extreme fast mode settings
         extreme_fast_mode=cfg["trade"].get("extreme_fast_mode", False),
         extreme_fast_token_amount=cfg["trade"].get("extreme_fast_token_amount", 30),

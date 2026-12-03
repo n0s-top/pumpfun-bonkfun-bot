@@ -3,7 +3,8 @@
 import base64
 import json
 import struct
-from typing import Any
+from pathlib import Path
+from typing import Any, ClassVar
 
 import base58
 
@@ -20,8 +21,7 @@ class IDLParser:
 
     # A single source of truth for primitive type information, mapping the type name
     # to its struct format character and size in bytes.
-    _PRIMITIVE_TYPE_INFO = {
-        # type_name: (format_char, size_in_bytes)
+    _PRIMITIVE_TYPE_INFO: ClassVar[dict[str, tuple[str | None, int]]] = {
         "u8": ("<B", 1),
         "u16": ("<H", 2),
         "u32": ("<I", 4),
@@ -38,7 +38,7 @@ class IDLParser:
         ),  # Min size is for the length prefix
     }
 
-    def __init__(self, idl_path: str, verbose: bool = False):
+    def __init__(self, idl_path: str, *, verbose: bool = False) -> None:
         """Initialize the IDL parser.
 
         Args:
@@ -46,7 +46,7 @@ class IDLParser:
             verbose: Whether to print debug information during initialization
         """
         self.verbose = verbose
-        with open(idl_path) as f:
+        with Path(idl_path).open() as f:
             self.idl = json.load(f)
         self.instructions: dict[bytes, dict[str, Any]] = {}
         self.events: dict[bytes, dict[str, Any]] = {}
@@ -376,14 +376,14 @@ class IDLParser:
     # Internal Helper Methods
     # --------------------------------------------------------------------------
 
-    def _build_instruction_map(self):
+    def _build_instruction_map(self) -> None:
         """Build a map of discriminators to instruction definitions."""
         for instruction in self.idl.get("instructions", []):
             # The discriminator from the JSON IDL is a list of u8 integers.
             discriminator = bytes(instruction["discriminator"])
             self.instructions[discriminator] = instruction
 
-    def _build_event_map(self):
+    def _build_event_map(self) -> None:
         """Build a map of discriminators to event definitions."""
         for event in self.idl.get("events", []):
             # The discriminator from the JSON IDL is a list of u8 integers.
@@ -394,12 +394,12 @@ class IDLParser:
                     f"📅 Loaded event: {event['name']} with discriminator {discriminator.hex()}"
                 )
 
-    def _build_type_map(self):
+    def _build_type_map(self) -> None:
         """Build a map of type names to their definitions."""
         for type_def in self.idl.get("types", []):
             self.types[type_def["name"]] = type_def
 
-    def _calculate_instruction_sizes(self):
+    def _calculate_instruction_sizes(self) -> None:
         """Calculate minimum data sizes for each instruction."""
         for discriminator, instruction in self.instructions.items():
             try:
@@ -644,7 +644,7 @@ class IDLParser:
         raise ValueError(f"Unsupported type kind for decoding: {type_def['kind']}")
 
 
-def load_idl_parser(idl_path: str, verbose: bool = False) -> IDLParser:
+def load_idl_parser(idl_path: str, *, verbose: bool = False) -> IDLParser:
     """Convenience function to load an IDL parser.
 
     Args:

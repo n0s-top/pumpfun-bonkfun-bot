@@ -1,9 +1,11 @@
-from google.protobuf.internal import containers as _containers
-from google.protobuf.internal import enum_type_wrapper as _enum_type_wrapper
+from collections.abc import Iterable as _Iterable
+from collections.abc import Mapping as _Mapping
+from typing import ClassVar as _ClassVar
+
 from google.protobuf import descriptor as _descriptor
 from google.protobuf import message as _message
-from collections.abc import Iterable as _Iterable, Mapping as _Mapping
-from typing import ClassVar as _ClassVar, Optional as _Optional, Union as _Union
+from google.protobuf.internal import containers as _containers
+from google.protobuf.internal import enum_type_wrapper as _enum_type_wrapper
 
 DESCRIPTOR: _descriptor.FileDescriptor
 
@@ -25,7 +27,7 @@ DeactivatedStake: RewardType
 VATDebit: RewardType
 
 class ConfirmedBlock(_message.Message):
-    __slots__ = ("previous_blockhash", "blockhash", "parent_slot", "transactions", "rewards", "block_time", "block_height", "num_partitions")
+    __slots__ = ("block_height", "block_time", "blockhash", "num_partitions", "parent_slot", "previous_blockhash", "rewards", "transactions")
     PREVIOUS_BLOCKHASH_FIELD_NUMBER: _ClassVar[int]
     BLOCKHASH_FIELD_NUMBER: _ClassVar[int]
     PARENT_SLOT_FIELD_NUMBER: _ClassVar[int]
@@ -42,26 +44,26 @@ class ConfirmedBlock(_message.Message):
     block_time: UnixTimestamp
     block_height: BlockHeight
     num_partitions: NumPartitions
-    def __init__(self, previous_blockhash: _Optional[str] = ..., blockhash: _Optional[str] = ..., parent_slot: _Optional[int] = ..., transactions: _Optional[_Iterable[_Union[ConfirmedTransaction, _Mapping]]] = ..., rewards: _Optional[_Iterable[_Union[Reward, _Mapping]]] = ..., block_time: _Optional[_Union[UnixTimestamp, _Mapping]] = ..., block_height: _Optional[_Union[BlockHeight, _Mapping]] = ..., num_partitions: _Optional[_Union[NumPartitions, _Mapping]] = ...) -> None: ...
+    def __init__(self, previous_blockhash: str | None = ..., blockhash: str | None = ..., parent_slot: int | None = ..., transactions: _Iterable[ConfirmedTransaction | _Mapping] | None = ..., rewards: _Iterable[Reward | _Mapping] | None = ..., block_time: UnixTimestamp | _Mapping | None = ..., block_height: BlockHeight | _Mapping | None = ..., num_partitions: NumPartitions | _Mapping | None = ...) -> None: ...
 
 class ConfirmedTransaction(_message.Message):
-    __slots__ = ("transaction", "meta")
+    __slots__ = ("meta", "transaction")
     TRANSACTION_FIELD_NUMBER: _ClassVar[int]
     META_FIELD_NUMBER: _ClassVar[int]
     transaction: Transaction
     meta: TransactionStatusMeta
-    def __init__(self, transaction: _Optional[_Union[Transaction, _Mapping]] = ..., meta: _Optional[_Union[TransactionStatusMeta, _Mapping]] = ...) -> None: ...
+    def __init__(self, transaction: Transaction | _Mapping | None = ..., meta: TransactionStatusMeta | _Mapping | None = ...) -> None: ...
 
 class Transaction(_message.Message):
-    __slots__ = ("signatures", "message")
+    __slots__ = ("message", "signatures")
     SIGNATURES_FIELD_NUMBER: _ClassVar[int]
     MESSAGE_FIELD_NUMBER: _ClassVar[int]
     signatures: _containers.RepeatedScalarFieldContainer[bytes]
     message: Message
-    def __init__(self, signatures: _Optional[_Iterable[bytes]] = ..., message: _Optional[_Union[Message, _Mapping]] = ...) -> None: ...
+    def __init__(self, signatures: _Iterable[bytes] | None = ..., message: Message | _Mapping | None = ...) -> None: ...
 
 class Message(_message.Message):
-    __slots__ = ("header", "account_keys", "recent_blockhash", "instructions", "versioned", "address_table_lookups", "config")
+    __slots__ = ("account_keys", "address_table_lookups", "config", "header", "instructions", "recent_blockhash", "versioned")
     HEADER_FIELD_NUMBER: _ClassVar[int]
     ACCOUNT_KEYS_FIELD_NUMBER: _ClassVar[int]
     RECENT_BLOCKHASH_FIELD_NUMBER: _ClassVar[int]
@@ -76,10 +78,10 @@ class Message(_message.Message):
     versioned: bool
     address_table_lookups: _containers.RepeatedCompositeFieldContainer[MessageAddressTableLookup]
     config: TransactionConfig
-    def __init__(self, header: _Optional[_Union[MessageHeader, _Mapping]] = ..., account_keys: _Optional[_Iterable[bytes]] = ..., recent_blockhash: _Optional[bytes] = ..., instructions: _Optional[_Iterable[_Union[CompiledInstruction, _Mapping]]] = ..., versioned: _Optional[bool] = ..., address_table_lookups: _Optional[_Iterable[_Union[MessageAddressTableLookup, _Mapping]]] = ..., config: _Optional[_Union[TransactionConfig, _Mapping]] = ...) -> None: ...
+    def __init__(self, header: MessageHeader | _Mapping | None = ..., account_keys: _Iterable[bytes] | None = ..., recent_blockhash: bytes | None = ..., instructions: _Iterable[CompiledInstruction | _Mapping] | None = ..., versioned: bool | None = ..., address_table_lookups: _Iterable[MessageAddressTableLookup | _Mapping] | None = ..., config: TransactionConfig | _Mapping | None = ...) -> None: ...
 
 class TransactionConfig(_message.Message):
-    __slots__ = ("priority_fee", "compute_unit_limit", "loaded_accounts_data_size_limit", "heap_size")
+    __slots__ = ("compute_unit_limit", "heap_size", "loaded_accounts_data_size_limit", "priority_fee")
     PRIORITY_FEE_FIELD_NUMBER: _ClassVar[int]
     COMPUTE_UNIT_LIMIT_FIELD_NUMBER: _ClassVar[int]
     LOADED_ACCOUNTS_DATA_SIZE_LIMIT_FIELD_NUMBER: _ClassVar[int]
@@ -88,30 +90,30 @@ class TransactionConfig(_message.Message):
     compute_unit_limit: int
     loaded_accounts_data_size_limit: int
     heap_size: int
-    def __init__(self, priority_fee: _Optional[int] = ..., compute_unit_limit: _Optional[int] = ..., loaded_accounts_data_size_limit: _Optional[int] = ..., heap_size: _Optional[int] = ...) -> None: ...
+    def __init__(self, priority_fee: int | None = ..., compute_unit_limit: int | None = ..., loaded_accounts_data_size_limit: int | None = ..., heap_size: int | None = ...) -> None: ...
 
 class MessageHeader(_message.Message):
-    __slots__ = ("num_required_signatures", "num_readonly_signed_accounts", "num_readonly_unsigned_accounts")
+    __slots__ = ("num_readonly_signed_accounts", "num_readonly_unsigned_accounts", "num_required_signatures")
     NUM_REQUIRED_SIGNATURES_FIELD_NUMBER: _ClassVar[int]
     NUM_READONLY_SIGNED_ACCOUNTS_FIELD_NUMBER: _ClassVar[int]
     NUM_READONLY_UNSIGNED_ACCOUNTS_FIELD_NUMBER: _ClassVar[int]
     num_required_signatures: int
     num_readonly_signed_accounts: int
     num_readonly_unsigned_accounts: int
-    def __init__(self, num_required_signatures: _Optional[int] = ..., num_readonly_signed_accounts: _Optional[int] = ..., num_readonly_unsigned_accounts: _Optional[int] = ...) -> None: ...
+    def __init__(self, num_required_signatures: int | None = ..., num_readonly_signed_accounts: int | None = ..., num_readonly_unsigned_accounts: int | None = ...) -> None: ...
 
 class MessageAddressTableLookup(_message.Message):
-    __slots__ = ("account_key", "writable_indexes", "readonly_indexes")
+    __slots__ = ("account_key", "readonly_indexes", "writable_indexes")
     ACCOUNT_KEY_FIELD_NUMBER: _ClassVar[int]
     WRITABLE_INDEXES_FIELD_NUMBER: _ClassVar[int]
     READONLY_INDEXES_FIELD_NUMBER: _ClassVar[int]
     account_key: bytes
     writable_indexes: bytes
     readonly_indexes: bytes
-    def __init__(self, account_key: _Optional[bytes] = ..., writable_indexes: _Optional[bytes] = ..., readonly_indexes: _Optional[bytes] = ...) -> None: ...
+    def __init__(self, account_key: bytes | None = ..., writable_indexes: bytes | None = ..., readonly_indexes: bytes | None = ...) -> None: ...
 
 class TransactionStatusMeta(_message.Message):
-    __slots__ = ("err", "fee", "pre_balances", "post_balances", "inner_instructions", "inner_instructions_none", "log_messages", "log_messages_none", "pre_token_balances", "post_token_balances", "rewards", "loaded_writable_addresses", "loaded_readonly_addresses", "return_data", "return_data_none", "compute_units_consumed", "cost_units")
+    __slots__ = ("compute_units_consumed", "cost_units", "err", "fee", "inner_instructions", "inner_instructions_none", "loaded_readonly_addresses", "loaded_writable_addresses", "log_messages", "log_messages_none", "post_balances", "post_token_balances", "pre_balances", "pre_token_balances", "return_data", "return_data_none", "rewards")
     ERR_FIELD_NUMBER: _ClassVar[int]
     FEE_FIELD_NUMBER: _ClassVar[int]
     PRE_BALANCES_FIELD_NUMBER: _ClassVar[int]
@@ -146,13 +148,13 @@ class TransactionStatusMeta(_message.Message):
     return_data_none: bool
     compute_units_consumed: int
     cost_units: int
-    def __init__(self, err: _Optional[_Union[TransactionError, _Mapping]] = ..., fee: _Optional[int] = ..., pre_balances: _Optional[_Iterable[int]] = ..., post_balances: _Optional[_Iterable[int]] = ..., inner_instructions: _Optional[_Iterable[_Union[InnerInstructions, _Mapping]]] = ..., inner_instructions_none: _Optional[bool] = ..., log_messages: _Optional[_Iterable[str]] = ..., log_messages_none: _Optional[bool] = ..., pre_token_balances: _Optional[_Iterable[_Union[TokenBalance, _Mapping]]] = ..., post_token_balances: _Optional[_Iterable[_Union[TokenBalance, _Mapping]]] = ..., rewards: _Optional[_Iterable[_Union[Reward, _Mapping]]] = ..., loaded_writable_addresses: _Optional[_Iterable[bytes]] = ..., loaded_readonly_addresses: _Optional[_Iterable[bytes]] = ..., return_data: _Optional[_Union[ReturnData, _Mapping]] = ..., return_data_none: _Optional[bool] = ..., compute_units_consumed: _Optional[int] = ..., cost_units: _Optional[int] = ...) -> None: ...
+    def __init__(self, err: TransactionError | _Mapping | None = ..., fee: int | None = ..., pre_balances: _Iterable[int] | None = ..., post_balances: _Iterable[int] | None = ..., inner_instructions: _Iterable[InnerInstructions | _Mapping] | None = ..., inner_instructions_none: bool | None = ..., log_messages: _Iterable[str] | None = ..., log_messages_none: bool | None = ..., pre_token_balances: _Iterable[TokenBalance | _Mapping] | None = ..., post_token_balances: _Iterable[TokenBalance | _Mapping] | None = ..., rewards: _Iterable[Reward | _Mapping] | None = ..., loaded_writable_addresses: _Iterable[bytes] | None = ..., loaded_readonly_addresses: _Iterable[bytes] | None = ..., return_data: ReturnData | _Mapping | None = ..., return_data_none: bool | None = ..., compute_units_consumed: int | None = ..., cost_units: int | None = ...) -> None: ...
 
 class TransactionError(_message.Message):
     __slots__ = ("err",)
     ERR_FIELD_NUMBER: _ClassVar[int]
     err: bytes
-    def __init__(self, err: _Optional[bytes] = ...) -> None: ...
+    def __init__(self, err: bytes | None = ...) -> None: ...
 
 class InnerInstructions(_message.Message):
     __slots__ = ("index", "instructions")
@@ -160,10 +162,10 @@ class InnerInstructions(_message.Message):
     INSTRUCTIONS_FIELD_NUMBER: _ClassVar[int]
     index: int
     instructions: _containers.RepeatedCompositeFieldContainer[InnerInstruction]
-    def __init__(self, index: _Optional[int] = ..., instructions: _Optional[_Iterable[_Union[InnerInstruction, _Mapping]]] = ...) -> None: ...
+    def __init__(self, index: int | None = ..., instructions: _Iterable[InnerInstruction | _Mapping] | None = ...) -> None: ...
 
 class InnerInstruction(_message.Message):
-    __slots__ = ("program_id_index", "accounts", "data", "stack_height")
+    __slots__ = ("accounts", "data", "program_id_index", "stack_height")
     PROGRAM_ID_INDEX_FIELD_NUMBER: _ClassVar[int]
     ACCOUNTS_FIELD_NUMBER: _ClassVar[int]
     DATA_FIELD_NUMBER: _ClassVar[int]
@@ -172,20 +174,20 @@ class InnerInstruction(_message.Message):
     accounts: bytes
     data: bytes
     stack_height: int
-    def __init__(self, program_id_index: _Optional[int] = ..., accounts: _Optional[bytes] = ..., data: _Optional[bytes] = ..., stack_height: _Optional[int] = ...) -> None: ...
+    def __init__(self, program_id_index: int | None = ..., accounts: bytes | None = ..., data: bytes | None = ..., stack_height: int | None = ...) -> None: ...
 
 class CompiledInstruction(_message.Message):
-    __slots__ = ("program_id_index", "accounts", "data")
+    __slots__ = ("accounts", "data", "program_id_index")
     PROGRAM_ID_INDEX_FIELD_NUMBER: _ClassVar[int]
     ACCOUNTS_FIELD_NUMBER: _ClassVar[int]
     DATA_FIELD_NUMBER: _ClassVar[int]
     program_id_index: int
     accounts: bytes
     data: bytes
-    def __init__(self, program_id_index: _Optional[int] = ..., accounts: _Optional[bytes] = ..., data: _Optional[bytes] = ...) -> None: ...
+    def __init__(self, program_id_index: int | None = ..., accounts: bytes | None = ..., data: bytes | None = ...) -> None: ...
 
 class TokenBalance(_message.Message):
-    __slots__ = ("account_index", "mint", "ui_token_amount", "owner", "program_id")
+    __slots__ = ("account_index", "mint", "owner", "program_id", "ui_token_amount")
     ACCOUNT_INDEX_FIELD_NUMBER: _ClassVar[int]
     MINT_FIELD_NUMBER: _ClassVar[int]
     UI_TOKEN_AMOUNT_FIELD_NUMBER: _ClassVar[int]
@@ -196,10 +198,10 @@ class TokenBalance(_message.Message):
     ui_token_amount: UiTokenAmount
     owner: str
     program_id: str
-    def __init__(self, account_index: _Optional[int] = ..., mint: _Optional[str] = ..., ui_token_amount: _Optional[_Union[UiTokenAmount, _Mapping]] = ..., owner: _Optional[str] = ..., program_id: _Optional[str] = ...) -> None: ...
+    def __init__(self, account_index: int | None = ..., mint: str | None = ..., ui_token_amount: UiTokenAmount | _Mapping | None = ..., owner: str | None = ..., program_id: str | None = ...) -> None: ...
 
 class UiTokenAmount(_message.Message):
-    __slots__ = ("ui_amount", "decimals", "amount", "ui_amount_string")
+    __slots__ = ("amount", "decimals", "ui_amount", "ui_amount_string")
     UI_AMOUNT_FIELD_NUMBER: _ClassVar[int]
     DECIMALS_FIELD_NUMBER: _ClassVar[int]
     AMOUNT_FIELD_NUMBER: _ClassVar[int]
@@ -208,18 +210,18 @@ class UiTokenAmount(_message.Message):
     decimals: int
     amount: str
     ui_amount_string: str
-    def __init__(self, ui_amount: _Optional[float] = ..., decimals: _Optional[int] = ..., amount: _Optional[str] = ..., ui_amount_string: _Optional[str] = ...) -> None: ...
+    def __init__(self, ui_amount: float | None = ..., decimals: int | None = ..., amount: str | None = ..., ui_amount_string: str | None = ...) -> None: ...
 
 class ReturnData(_message.Message):
-    __slots__ = ("program_id", "data")
+    __slots__ = ("data", "program_id")
     PROGRAM_ID_FIELD_NUMBER: _ClassVar[int]
     DATA_FIELD_NUMBER: _ClassVar[int]
     program_id: bytes
     data: bytes
-    def __init__(self, program_id: _Optional[bytes] = ..., data: _Optional[bytes] = ...) -> None: ...
+    def __init__(self, program_id: bytes | None = ..., data: bytes | None = ...) -> None: ...
 
 class Reward(_message.Message):
-    __slots__ = ("pubkey", "lamports", "post_balance", "reward_type", "commission", "commission_bps")
+    __slots__ = ("commission", "commission_bps", "lamports", "post_balance", "pubkey", "reward_type")
     PUBKEY_FIELD_NUMBER: _ClassVar[int]
     LAMPORTS_FIELD_NUMBER: _ClassVar[int]
     POST_BALANCE_FIELD_NUMBER: _ClassVar[int]
@@ -232,30 +234,30 @@ class Reward(_message.Message):
     reward_type: RewardType
     commission: str
     commission_bps: str
-    def __init__(self, pubkey: _Optional[str] = ..., lamports: _Optional[int] = ..., post_balance: _Optional[int] = ..., reward_type: _Optional[_Union[RewardType, str]] = ..., commission: _Optional[str] = ..., commission_bps: _Optional[str] = ...) -> None: ...
+    def __init__(self, pubkey: str | None = ..., lamports: int | None = ..., post_balance: int | None = ..., reward_type: RewardType | str | None = ..., commission: str | None = ..., commission_bps: str | None = ...) -> None: ...
 
 class Rewards(_message.Message):
-    __slots__ = ("rewards", "num_partitions")
+    __slots__ = ("num_partitions", "rewards")
     REWARDS_FIELD_NUMBER: _ClassVar[int]
     NUM_PARTITIONS_FIELD_NUMBER: _ClassVar[int]
     rewards: _containers.RepeatedCompositeFieldContainer[Reward]
     num_partitions: NumPartitions
-    def __init__(self, rewards: _Optional[_Iterable[_Union[Reward, _Mapping]]] = ..., num_partitions: _Optional[_Union[NumPartitions, _Mapping]] = ...) -> None: ...
+    def __init__(self, rewards: _Iterable[Reward | _Mapping] | None = ..., num_partitions: NumPartitions | _Mapping | None = ...) -> None: ...
 
 class UnixTimestamp(_message.Message):
     __slots__ = ("timestamp",)
     TIMESTAMP_FIELD_NUMBER: _ClassVar[int]
     timestamp: int
-    def __init__(self, timestamp: _Optional[int] = ...) -> None: ...
+    def __init__(self, timestamp: int | None = ...) -> None: ...
 
 class BlockHeight(_message.Message):
     __slots__ = ("block_height",)
     BLOCK_HEIGHT_FIELD_NUMBER: _ClassVar[int]
     block_height: int
-    def __init__(self, block_height: _Optional[int] = ...) -> None: ...
+    def __init__(self, block_height: int | None = ...) -> None: ...
 
 class NumPartitions(_message.Message):
     __slots__ = ("num_partitions",)
     NUM_PARTITIONS_FIELD_NUMBER: _ClassVar[int]
     num_partitions: int
-    def __init__(self, num_partitions: _Optional[int] = ...) -> None: ...
+    def __init__(self, num_partitions: int | None = ...) -> None: ...

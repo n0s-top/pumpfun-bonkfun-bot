@@ -9,6 +9,7 @@ buy is sent until its sell, and `resume` picks those up again after a restart.
 import asyncio
 import dataclasses
 import struct
+import time
 from collections.abc import Callable, Coroutine, Mapping
 from datetime import UTC, datetime
 from enum import Enum
@@ -59,6 +60,7 @@ from trading.pnl import (
 )
 from trading.position import ExitReason, Position
 from trading.position_store import PositionStore, StoredPosition
+from trading.price_feed import PriceFeed
 from trading.pricing import read_price
 from trading.settings import TraderSettings
 from trading.unresolved import BURN, SALE, Earlier, Unresolved
@@ -164,6 +166,7 @@ class PositionManager:
         platform_implementations: PlatformImplementations,
         store: PositionStore | None = None,
         on_realized_pnl: "Callable[[float], None] | None" = None,
+        on_exit: "Callable[[dict], None] | None" = None,
     ) -> None:
         """Set up the manager; without a `store` nothing is written to disk."""
         self.seller = seller
@@ -213,6 +216,14 @@ class PositionManager:
         self._open: set[asyncio.Task] = set()
         self.store = store
         self._on_realized_pnl = on_realized_pnl
+        self._on_exit = on_exit
+        # Listener marks, when the trader has a feed to push them through.
+        self.price_feed = PriceFeed()
+        # Set by the smart-money trader: a copied wallet's sell closes this too.
+        self.exit_on_source_sell = False
+        # Smallest pause between two exit evaluations, so a burst of trades on
+        # one coin cannot spin the monitor loop.
+        self.min_mark_interval = 0.05
 
     @property
     def monitors(self) -> bool:
@@ -240,6 +251,22 @@ class PositionManager:
     def open_count(self) -> int:
         """Positions whose exit strategy is still running."""
         return sum(not task.done() for task in self._open)
+
+    def note_trade(self, mint: str, price: float) -> bool:
+        """Offer a listener mark to the open position on `mint`."""
+        return self.price_feed.update(mint, price)
+
+    def note_source_sell(self, mint: str, price: float | None = None) -> bool:
+        """Record that the wallet a position copied has sold, and mark the price.
+
+        Returns:
+            Whether a position is open on the mint, so the trader can log it
+        """
+        if not self.price_feed.is_watched(mint):
+            return False
+        return self.price_feed.update(
+            mint, price if price is not None else 0.0, source_sell=True
+        )
 
     def hold_pending(
         self, token_info: TokenInfo, sent: TradeResult, pending: PendingBuy
@@ -310,11 +337,15 @@ class PositionManager:
     async def _hold_pending(self, stored: StoredPosition) -> None:
         token_info = stored.token_info
         try:
+            if self.monitors:
+                self.price_feed.watch(str(token_info.mint))
             buy = await self._resolve_buy(stored)
             if buy is not None:
                 await self.manage(token_info, buy, entry_time=stored.entry_time)
         except Exception:
             logger.exception(f"Error resolving the buy of {token_info.symbol}")
+        finally:
+            self.price_feed.unwatch(str(token_info.mint))
 
     async def _resolve_buy(self, stored: StoredPosition) -> TradeResult | None:
         """What a pending buy delivered, or None when it holds nothing (yet).
@@ -587,6 +618,7 @@ class PositionManager:
         token_info: TokenInfo,
         buy_result: TradeResult,
         entry_time: datetime | None = None,
+        source_wallet: str = "",
     ) -> asyncio.Task:
         """Start holding a bought coin in its own task and return at once.
 
@@ -596,11 +628,14 @@ class PositionManager:
 
         Args:
             entry_time: When a resumed position was bought, naive UTC
+            source_wallet: Wallet address that was copied for this position
         """
         if entry_time is None and self.store is not None and self.monitors:
             self.store.add(token_info, buy_result, _utc_now(), self.wallet.pubkey)
+        if self.monitors:
+            self.price_feed.watch(str(token_info.mint))
         task = asyncio.create_task(
-            self._hold(token_info, buy_result, entry_time),
+            self._hold(token_info, buy_result, entry_time, source_wallet),
             name=f"position-{token_info.mint}",
         )
         self._open.add(task)
@@ -612,11 +647,14 @@ class PositionManager:
         token_info: TokenInfo,
         buy_result: TradeResult,
         entry_time: datetime | None,
+        source_wallet: str = "",
     ) -> None:
         try:
             await self.manage(token_info, buy_result, entry_time=entry_time)
         except Exception:
             logger.exception(f"Error managing position in {token_info.symbol}")
+        finally:
+            self.price_feed.unwatch(str(token_info.mint))
 
     async def wait_for_free_slot(self) -> None:
         """Return once fewer than `max_open_positions` positions are open.
@@ -1125,6 +1163,7 @@ class PositionManager:
         then leaves it for the next start. Under `post_session` the sweep at
         the end of the session closes it with every other empty account.
         """
+        self.price_feed.unwatch(str(token_info.mint))
         if self.cleanup_mode != "after_sell":
             self.store.remove(token_info.mint)
             return
@@ -1245,6 +1284,7 @@ class PositionManager:
         token_info: TokenInfo,
         buy_result: TradeResult,
         entry_time: datetime | None = None,
+        source_wallet: str = "",
     ) -> None:
         """Hold a bought coin until its exit strategy is done with it.
 
@@ -1255,9 +1295,13 @@ class PositionManager:
         # Choose exit strategy
         if not self.marry_mode:
             if self.exit_strategy == "tp_sl":
-                await self._handle_tp_sl_exit(token_info, buy_result, entry_time)
+                await self._handle_tp_sl_exit(
+                    token_info, buy_result, entry_time, source_wallet
+                )
             elif self.exit_strategy == "time_based":
-                await self._handle_time_based_exit(token_info, buy_result, entry_time)
+                await self._handle_time_based_exit(
+                    token_info, buy_result, entry_time, source_wallet
+                )
             elif self.exit_strategy == "manual":
                 logger.info("Manual exit strategy - position will remain open")
         else:
@@ -1268,6 +1312,7 @@ class PositionManager:
         token_info: TokenInfo,
         buy_result: TradeResult,
         entry_time: datetime | None = None,
+        source_wallet: str = "",
     ) -> None:
         """Handle take profit/stop loss exit strategy."""
         entry_price = buy_result.price
@@ -1285,6 +1330,7 @@ class PositionManager:
             trailing_stop_percentage=self.trailing_stop_percentage,
             breakeven_after_percentage=self.breakeven_after_percentage,
             time_stop_seconds=self.time_stop_seconds,
+            source_wallet=source_wallet,
         )
         if entry_time is not None:
             position.entry_time = entry_time
@@ -1307,13 +1353,16 @@ class PositionManager:
             )
 
         # Monitor position until exit condition is met
-        await self._monitor_position_until_exit(token_info, position)
+        await self._monitor_position_until_exit(
+            token_info, position, self.price_feed.version(str(token_info.mint))
+        )
 
     async def _handle_time_based_exit(
         self,
         token_info: TokenInfo,
         buy_result: TradeResult,
         entry_time: datetime | None = None,
+        source_wallet: str = "",
     ) -> None:
         """Handle legacy time-based exit strategy.
 
@@ -1349,11 +1398,18 @@ class PositionManager:
         attempt = 0
         while attempt < self.max_exit_sell_attempts:
             attempt += 1
+            # Edge for priority fee: approximate from entry vs current price
+            edge_bps = 0
+            if token_price and buy_result.price:
+                pct_change = (token_price / buy_result.price - 1.0) * 100
+                edge_bps = max(int(pct_change * 100), 0)
+
             sell_result: TradeResult = await self.seller.execute(
                 token_info,
                 token_amount=buy_result.amount,
                 token_price=token_price,
                 token_amount_raw=buy_result.amount_raw,
+                edge_bps=edge_bps,
             )
             verdict, left = await self._settle_time_based_sell(
                 token_info,
@@ -1696,13 +1752,36 @@ class PositionManager:
         )
         return fallback
 
-    async def _monitor_position_until_exit(
-        self, token_info: TokenInfo, position: Position
+    async def _next_mark(
+        self, token_info: TokenInfo, version: int
+    ) -> tuple[float, int]:
+        """The next price to evaluate: a listener mark, else a fresh RPC read.
+
+        Waiting on the feed keeps a quiet coin on the `price_check_interval`
+        fallback while an active one is re-priced on every trade.
+        """
+        mint = str(token_info.mint)
+        price, version = await self.price_feed.wait(
+            mint, version, float(self.price_check_interval)
+        )
+        if price is not None and price > 0:
+            return price, version
+        # No mark in time: read the chain. A failed read raises, and the
+        # monitor's exception path keeps the time stop working without a price.
+        return await self._read_price(token_info), version
+
+    async def _monitor_position_until_exit(  # noqa: C901 - one exit loop
+        self, token_info: TokenInfo, position: Position, mark_version: int = 0
     ) -> None:
-        """Monitor a position until exit conditions are met."""
+        """Monitor a position until exit conditions are met.
+
+        `mark_version` is the feed's version when the position opened: only a
+        later trade is a fresh mark, so the signal's own price cannot fire an
+        exit before the buy has settled.
+        """
         logger.info(
             f"Starting position monitoring for {token_info.symbol} "
-            f"(check interval: {self.price_check_interval}s)"
+            f"(listener marks, RPC fallback every {self.price_check_interval}s)"
         )
 
         exit_sell_attempts = 0
@@ -1717,7 +1796,9 @@ class PositionManager:
 
         while position.is_active:
             try:
-                current_price = await self._read_price(token_info)
+                current_price, mark_version = await self._next_mark(
+                    token_info, mark_version
+                )
                 # A curve with no virtual token reserves prices at 0.0 rather
                 # than raising, and the seller rejects a non-positive price
                 # before its own try block, so a stored 0.0 would escape the
@@ -1732,6 +1813,15 @@ class PositionManager:
 
                 # Check if position should be exited
                 should_exit, exit_reason = position.should_exit(current_price)
+                if (
+                    not should_exit
+                    and self.exit_on_source_sell
+                    and self.price_feed.source_sold(str(token_info.mint))
+                ):
+                    should_exit, exit_reason = True, ExitReason.SOURCE_SELL
+                    logger.info(
+                        f"The copied wallet sold {token_info.symbol}; leaving with it"
+                    )
 
                 if should_exit and exit_reason:
                     logger.info(
@@ -1754,12 +1844,16 @@ class PositionManager:
                             f"{format_price(exit_price)} {quote_label}"
                         )
 
+                    # Track exit trigger time for latency metrics
+                    exit_trigger_at = time.monotonic()
+
                     exit_sell_attempts = await self._run_exit_attempt(
                         token_info,
                         position,
                         exit_reason,
                         exit_price,
                         exit_sell_attempts + 1,
+                        exit_trigger_at,
                     )
                     if exit_sell_attempts is None:
                         break
@@ -1775,8 +1869,9 @@ class PositionManager:
                         f"({pnl['price_change_pct']:+.2f}%)"
                     )
 
-                # Wait before next price check
-                await asyncio.sleep(self.price_check_interval)
+                # The next mark wakes this loop; the pause only bounds how
+                # often a burst of trades can re-evaluate the exit.
+                await asyncio.sleep(self.min_mark_interval)
 
             except Exception:
                 logger.exception(f"Error monitoring position in {token_info.symbol}")
@@ -1811,6 +1906,7 @@ class PositionManager:
         exit_reason: ExitReason,
         price: float,
         attempt: int,
+        exit_trigger_at: float | None = None,
     ) -> int | None:
         """Make one bounded attempt to close the position.
 
@@ -1819,6 +1915,7 @@ class PositionManager:
             exit_reason: Why the exit fired
             price: Price the sell is floored against
             attempt: 1-based attempt counter, for the bound and the logs
+            exit_trigger_at: Monotonic time when exit condition was first met
 
         Returns:
             The attempts spent so far, 0 after a partial sale (what is left gets
@@ -1827,7 +1924,7 @@ class PositionManager:
             is spent.
         """
         verdict = await self._attempt_position_exit(
-            token_info, position, exit_reason, price
+            token_info, position, exit_reason, price, exit_trigger_at
         )
         if verdict is ExitSellVerdict.PARTIAL:
             return 0
@@ -1852,6 +1949,7 @@ class PositionManager:
         position: Position,
         exit_reason: ExitReason,
         price: float,
+        exit_trigger_at: float | None = None,
     ) -> ExitSellVerdict:
         """Sell the position once and report what came of it.
 
@@ -1862,6 +1960,7 @@ class PositionManager:
             price: Price the sell is floored against. The seller turns it into
                 `min_quote_output`, so it must be a price the pool can pay — an
                 exit fires precisely because the price left the entry price.
+            exit_trigger_at: Monotonic time when exit condition was first met
 
         Returns:
             SOLD, PARTIAL, LATE_SUCCESS, RETRY, or STOP
@@ -1874,12 +1973,20 @@ class PositionManager:
             f"{quote_symbol(normalize_quote_mint(token_info.quote_mint))})"
         )
 
+        # Edge for priority fee: current unrealized PnL in basis points
+        edge_bps = int(pnl["price_change_pct"] * 100)  # e.g., 50% -> 5000 bps
+
+        sell_submitted_at = time.monotonic()
+
         sell_result = await self.seller.execute(
             token_info,
             token_amount=position.quantity,
             token_price=price,
             token_amount_raw=position.quantity_raw,
+            edge_bps=edge_bps,
         )
+
+        sell_confirmed_at = time.monotonic()
 
         if not sell_result.success:
             logger.error(f"Failed to exit position: {sell_result.error_message}")
@@ -1901,6 +2008,32 @@ class PositionManager:
             # The sell landed, only its confirmation was late.
             logger.info(f"The exit sell of {token_info.symbol} landed; confirmed late")
 
+        # Exit latency metrics
+        total_latency_ms = None
+        submit_latency_ms = None
+        confirm_latency_ms = None
+        if exit_trigger_at is not None:
+            total_latency_ms = (sell_confirmed_at - exit_trigger_at) * 1000.0
+            submit_latency_ms = (sell_submitted_at - exit_trigger_at) * 1000.0
+            confirm_latency_ms = (sell_confirmed_at - sell_submitted_at) * 1000.0
+
+        # Slippage metrics for exit
+        actual_exit_deviation = None
+        if price > 0 and sell_result.price:
+            actual_exit_deviation = sell_result.price / price - 1.0
+
+        logger.info(
+            f"Exit sell {'partial' if sell_result.success and position.quantity_raw > 0 else 'attempt'} "
+            f"for {token_info.symbol}: "
+            f"sig={sell_result.tx_signature} "
+            f"latency_total={f'{total_latency_ms:.0f}ms' if total_latency_ms is not None else 'n/a'} "
+            f"latency_submit={f'{submit_latency_ms:.0f}ms' if submit_latency_ms is not None else 'n/a'} "
+            f"latency_confirm={f'{confirm_latency_ms:.0f}ms' if confirm_latency_ms is not None else 'n/a'} "
+            f"floor_price={price:.8f} "
+            f"fill={f'{sell_result.price:.8f}' if sell_result.price else 'n/a'} "
+            f"actual_dev={f'{actual_exit_deviation:+.2%}' if actual_exit_deviation is not None else 'n/a'}"
+        )
+
         asked = (position.quantity, position.quantity_raw)
         partial = self._settle_position(token_info, position, sell_result)
         self._after_sale(
@@ -1914,6 +2047,31 @@ class PositionManager:
         )
         if partial:
             return ExitSellVerdict.PARTIAL
+
+        # Record exit for data warehouse
+        if self._on_exit:
+            hold_seconds = (
+                time.monotonic() - position.entry_time.timestamp()
+                if hasattr(position.entry_time, "timestamp")
+                else 0
+            )
+            self._on_exit(
+                {
+                    "mint": str(token_info.mint),
+                    "source_wallet": getattr(position, "source_wallet", ""),
+                    "entry_price": position.entry_price,
+                    "exit_price": price,
+                    "exit_reason": exit_reason.value,
+                    "hold_seconds": hold_seconds,
+                    "pnl_pct": pnl["price_change_pct"],
+                    "pnl_sol": pnl["unrealized_pnl_quote"],
+                    "sell_tx_signature": sell_result.tx_signature,
+                    "exit_latency_ms": total_latency_ms or 0.0,
+                    "modeled_impact_pct": 0.0,  # Not available here
+                    "actual_slippage_pct": actual_exit_deviation or 0.0,
+                }
+            )
+
         position.close_position(price, exit_reason)
         session.current().add_exit(exit_reason.value)
         logger.info(
@@ -2137,6 +2295,7 @@ class PositionManager:
         closed (`_close_after_sale`), so a stop before then leaves the close
         to the next start.
         """
+        self.price_feed.unwatch(str(token_info.mint))
         if self.store is None:
             return
         if self.cleanup_mode == "after_sell":

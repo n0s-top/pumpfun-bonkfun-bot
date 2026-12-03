@@ -16,7 +16,7 @@ logger = get_logger(__name__)
 class IDLManager:
     """Centralized manager for IDL parsers across all platforms."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initialize the IDL manager."""
         self._parsers: dict[Platform, IDLParser] = {}
         self._idl_paths: dict[Platform, str] = {}
@@ -36,7 +36,7 @@ class IDLManager:
             Platform.PUMP_FUN: project_root / "idl" / "pump_fun_idl.json",
         }
 
-    def get_parser(self, platform: Platform, verbose: bool = False) -> IDLParser:
+    def get_parser(self, platform: Platform, *, verbose: bool = False) -> IDLParser:
         """Get or create an IDL parser for the specified platform.
 
         Args:
@@ -112,7 +112,7 @@ class IDLManager:
             logger.info(f"Clearing cached IDL parser for {platform.value}")
             del self._parsers[platform]
 
-    def preload_parser(self, platform: Platform, verbose: bool = False) -> None:
+    def preload_parser(self, platform: Platform, *, verbose: bool = False) -> None:
         """Preload IDL parser for a platform.
 
         This can be useful for warming up the parser during initialization.
@@ -123,7 +123,7 @@ class IDLManager:
         """
         if platform not in self._parsers:
             logger.info(f"Preloading IDL parser for {platform.value}")
-            self.get_parser(platform, verbose)
+            self.get_parser(platform, verbose=verbose)
         else:
             logger.debug(f"IDL parser for {platform.value} already loaded")
 
@@ -274,7 +274,7 @@ def get_idl_manager() -> IDLManager:
     return _idl_manager
 
 
-def get_idl_parser(platform: Platform, verbose: bool = False) -> IDLParser:
+def get_idl_parser(platform: Platform, *, verbose: bool = False) -> IDLParser:
     """Convenience function to get an IDL parser for a platform.
 
     Args:
@@ -284,7 +284,7 @@ def get_idl_parser(platform: Platform, verbose: bool = False) -> IDLParser:
     Returns:
         IDLParser instance for the platform
     """
-    return get_idl_manager().get_parser(platform, verbose)
+    return get_idl_manager().get_parser(platform, verbose=verbose)
 
 
 # The programs whose Anchor error codes a revert can be named from: each IDL
@@ -361,14 +361,14 @@ def has_idl_support(platform: Platform) -> bool:
     return get_idl_manager().has_idl_support(platform)
 
 
-def preload_platform_idl(platform: Platform, verbose: bool = False) -> None:
+def preload_platform_idl(platform: Platform, *, verbose: bool = False) -> None:
     """Preload IDL parser for a platform.
 
     Args:
         platform: Platform to preload parser for
         verbose: Whether to enable verbose logging
     """
-    get_idl_manager().preload_parser(platform, verbose)
+    get_idl_manager().preload_parser(platform, verbose=verbose)
 
 
 # --------------------------------------------------------------------------

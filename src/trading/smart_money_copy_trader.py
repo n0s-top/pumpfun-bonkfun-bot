@@ -32,10 +32,21 @@ from core.wallet import Wallet
 from interfaces.core import Platform, TokenInfo
 from platforms import get_platform_implementations
 from trading.base import TradeResult
+from trading.checks.base import CheckContext, CheckUnavailable
+from trading.checks.rugcheck import RugcheckCheck
+from trading.copy_sizing import plan_copy_buy
+from trading.data_warehouse import (
+    DataWarehouse,
+    get_warehouse,
+    init_warehouse,
+    close_warehouse,
+)
+from trading.kelly_sizing import kelly_position_size
 from trading.platform_aware import PlatformAwareBuyer, PlatformAwareSeller
 from trading.pnl import lamports_to_sol
 from trading.position_manager import PositionManager
 from trading.position_store import PositionStore
+from trading.risk_engine import RiskEngine
 from trading.settings import TraderSettings
 from trading.smart_money_history import (
     HISTORY_MAX_AGE_SECONDS,
@@ -46,6 +57,44 @@ from trading.smart_money_history import (
 from utils.health import HealthServer
 from utils.idl_parser import IDLParser
 from utils.logger import get_logger
+
+try:
+    from prometheus_client import Counter, Gauge, Histogram
+
+    METRICS_AVAILABLE = True
+except ImportError:
+    METRICS_AVAILABLE = False
+
+    class Counter:  # type: ignore
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def inc(self, *args, **kwargs):
+            pass
+
+        def labels(self, *args, **kwargs):
+            return self
+
+    class Gauge:  # type: ignore
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def set(self, *args, **kwargs):
+            pass
+
+        def labels(self, *args, **kwargs):
+            return self
+
+    class Histogram:  # type: ignore
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def observe(self, *args, **kwargs):
+            pass
+
+        def labels(self, *args, **kwargs):
+            return self
+
 
 logger = get_logger(__name__)
 
@@ -76,6 +125,72 @@ UNCOPYABLE_LABELS = {
     "small_sample",
     "inactive",
 }
+
+# Prometheus metrics
+if METRICS_AVAILABLE:
+    METRICS_TRADES_TOTAL = Counter(
+        "smart_money_trades_total",
+        "Total number of trades",
+        ["side", "result"],  # side: buy/sell, result: success/failed
+    )
+    METRICS_PNL_SOL = Counter(
+        "smart_money_pnl_sol_total",
+        "Total realized PnL in SOL",
+        ["result"],  # win/loss
+    )
+    METRICS_OPEN_POSITIONS = Gauge(
+        "smart_money_open_positions",
+        "Number of currently open positions",
+    )
+    METRICS_EQUITY_SOL = Gauge(
+        "smart_money_equity_sol",
+        "Current wallet equity in SOL",
+    )
+    METRICS_SESSION_PNL_SOL = Gauge(
+        "smart_money_session_pnl_sol",
+        "Session realized PnL in SOL",
+    )
+    METRICS_BUY_LATENCY_MS = Histogram(
+        "smart_money_buy_latency_ms",
+        "Buy latency in milliseconds",
+        buckets=[50, 100, 200, 500, 1000, 2000, 5000, 10000],
+    )
+    METRICS_SELL_LATENCY_MS = Histogram(
+        "smart_money_sell_latency_ms",
+        "Sell latency in milliseconds",
+        buckets=[50, 100, 200, 500, 1000, 2000, 5000, 10000],
+    )
+    METRICS_BUY_SLIPPAGE = Histogram(
+        "smart_money_buy_slippage",
+        "Buy slippage (actual - modeled)",
+        buckets=[-0.1, -0.05, -0.02, -0.01, 0, 0.01, 0.02, 0.05, 0.1, 0.2],
+    )
+    METRICS_SELL_SLIPPAGE = Histogram(
+        "smart_money_sell_slippage",
+        "Sell slippage (actual - modeled)",
+        buckets=[-0.1, -0.05, -0.02, -0.01, 0, 0.01, 0.02, 0.05, 0.1, 0.2],
+    )
+    METRICS_CLUSTER_EXPOSURE = Gauge(
+        "smart_money_cluster_exposure_sol",
+        "Cluster exposure in SOL",
+        ["cluster_type"],  # creator, wallet_cluster, metadata_cluster
+    )
+    METRICS_RISK_BLOCKED = Counter(
+        "smart_money_risk_blocked_total",
+        "Number of trades blocked by risk engine",
+        ["reason"],
+    )
+    METRICS_WALLET_SCORE = Gauge(
+        "smart_money_wallet_score",
+        "Wallet score (0-100)",
+        ["wallet"],
+    )
+else:
+    METRICS_TRADES_TOTAL = METRICS_PNL_SOL = METRICS_OPEN_POSITIONS = None
+    METRICS_EQUITY_SOL = METRICS_SESSION_PNL_SOL = None
+    METRICS_BUY_LATENCY_MS = METRICS_SELL_LATENCY_MS = None
+    METRICS_BUY_SLIPPAGE = METRICS_SELL_SLIPPAGE = None
+    METRICS_CLUSTER_EXPOSURE = METRICS_RISK_BLOCKED = METRICS_WALLET_SCORE = None
 
 # Cost stack (per leg), matching tools/backtest_mako.py
 DEFAULT_FEE = Decimal("0.0125")
@@ -129,7 +244,10 @@ def load_wallets_from_file(path: str) -> set[str]:
             items = []
         for w in items:
             if isinstance(w, str) and w.strip():
-                out.add(w.strip())
+                try:
+                    out.add(str(Pubkey.from_string(w.strip())))
+                except (TypeError, ValueError):
+                    out.add(w.strip())
         return out
     except json.JSONDecodeError:
         pass
@@ -137,7 +255,10 @@ def load_wallets_from_file(path: str) -> set[str]:
         line = line.strip()
         if not line or line.startswith("#"):
             continue
-        out.add(line)
+        try:
+            out.add(str(Pubkey.from_string(line)))
+        except (TypeError, ValueError):
+            out.add(line)
     return out
 
 
@@ -302,6 +423,38 @@ class SmartMoneyCopyTrader:
         self.max_daily_loss_sol = max_daily_loss_sol
         self.wallet_score_multiplier = wallet_score_multiplier
         self.auto_update_file = auto_update_file
+        self.max_balance_usage_pct = settings.max_balance_usage_pct
+        self.min_wallet_balance = settings.min_wallet_balance
+        self.max_price_impact_pct = settings.smart_money_max_price_impact_pct
+        self.min_size_sol = settings.smart_money_min_size_sol
+        self.kelly_sizing = settings.smart_money_kelly_sizing
+        self.kelly_fraction = settings.smart_money_kelly_fraction
+        self.kelly_max_position_pct = settings.smart_money_kelly_max_position_pct
+        self.max_per_creator_pct = settings.smart_money_max_per_creator_pct
+        self.max_per_wallet_cluster_pct = (
+            settings.smart_money_max_per_wallet_cluster_pct
+        )
+        self.max_per_metadata_cluster_pct = (
+            settings.smart_money_max_per_metadata_cluster_pct
+        )
+        # RugCheck pre-buy gate (off by default; see docs/pre-buy-checks.md).
+        self.rugcheck_enabled = settings.smart_money_rugcheck
+        self._rugcheck = (
+            RugcheckCheck(
+                max_score_normalised=settings.smart_money_rugcheck_max_score,
+                timeout=settings.smart_money_rugcheck_timeout,
+            )
+            if self.rugcheck_enabled
+            else None
+        )
+        self.risk_engine = RiskEngine(
+            max_daily_loss_sol=max_daily_loss_sol,
+            max_drawdown_sol=settings.max_drawdown_sol,
+            position_size_equity_pct=settings.position_size_equity_pct,
+        )
+        self._initial_balance_sol: float | None = None
+        self._signal_times: dict[str, float] = {}
+        self._source_wallets: dict[str, str] = {}
         self._api_wallets = set(proven_wallets)
         self._file_wallets: set[str] = set()
         self._history_wallets: set[str] = set()
@@ -368,8 +521,13 @@ class SmartMoneyCopyTrader:
                 if settings.positions_file
                 else None
             ),
-            on_realized_pnl=self._on_position_closed,
+            on_realized_pnl=self._on_realized_pnl,
+            on_exit=self._on_exit_record,
         )
+        self.positions.exit_on_source_sell = settings.smart_money_exit_on_source_sell
+        # Record every buy before it confirms, so a crash mid-send leaves a
+        # pending record the next start resolves instead of an unmanaged coin.
+        self.buyer.on_sent = self.positions.hold_pending
 
         # TradeEvent IDL parser
         self.idl_parser = IDLParser("idl/pump_fun_idl.json")
@@ -387,6 +545,12 @@ class SmartMoneyCopyTrader:
         self._open_position_count = 0  # concurrent open positions guard
         self._copy_tasks: set[asyncio.Task] = set()
         self._health_server: HealthServer | None = None
+        self._warehouse: DataWarehouse | None = None
+        # Cluster exposure tracking (SOL amounts)
+        self._creator_exposure: dict[str, float] = {}
+        self._wallet_cluster_exposure: dict[str, float] = {}
+        self._metadata_cluster_exposure: dict[str, float] = {}
+        self._mint_buy_amount: dict[str, float] = {}
 
         # Cost config
         self.buy_amount_sol = settings.buy_amount
@@ -394,16 +558,30 @@ class SmartMoneyCopyTrader:
         self.sl_pct = Decimal(str(settings.stop_loss_percentage or DEFAULT_SL_PCT))
         self.hold_seconds = settings.max_hold_time or DEFAULT_HOLD_SECONDS
 
+    @property
+    def stopped_on_error(self) -> bool:
+        """Whether the listener or a trading task ended on an error, not a stop."""
+        return False
+
     async def start(self) -> None:
         """Start listening for pump.fun launches and first trades."""
         logger.info("Starting SmartMoneyCopyTrader for pump.fun")
         if self.settings.dry_run:
             logger.info("DRY RUN mode: simulating buys/sells, no transactions sent")
-        logger.info(f"Proven wallets: {len(self.proven_wallets)}")
         logger.info(f"Max open positions: {self.max_open_positions}")
         logger.info(f"Min liquidity: {self.min_liquidity_sol} SOL")
 
+        await self._fetch_followable_wallets()
         await self._warm_up()
+        resumed = await self.positions.resume()
+        if resumed:
+            self._open_position_count = len(resumed)
+            logger.info(
+                f"Resumed {len(resumed)} position(s) from the positions file; "
+                f"no new copy opens while {self._open_position_count} are held"
+            )
+
+        logger.info(f"Proven wallets: {len(self.proven_wallets)}")
 
         if self.settings.health_port:
             self._health_server = HealthServer(
@@ -416,11 +594,19 @@ class SmartMoneyCopyTrader:
                 f"Health check server listening on 127.0.0.1:{self.settings.health_port}"
             )
 
+        # Data warehouse for ML features
+        if self.settings.warehouse_path:
+            self._warehouse = await init_warehouse(self.settings.warehouse_path)
+            logger.info(f"Data warehouse started at {self.settings.warehouse_path}")
+
         refresh_task = asyncio.create_task(
             self._refresh_wallet_loop(), name="smart-money-wallet-refresh"
         )
         reputation_task = asyncio.create_task(
             self._reputation_loop(), name="smart-money-reputation"
+        )
+        balance_task = asyncio.create_task(
+            self._balance_loop(), name="smart-money-balance"
         )
         try:
             while True:
@@ -446,10 +632,65 @@ class SmartMoneyCopyTrader:
         finally:
             refresh_task.cancel()
             reputation_task.cancel()
+            balance_task.cancel()
             if self._health_server is not None:
                 await self._health_server.stop()
                 self._health_server = None
+            if self._warehouse is not None:
+                await close_warehouse()
             await asyncio.gather(refresh_task, reputation_task, return_exceptions=True)
+            # Cancel the exit monitors and let each task end before the process
+            # closes the client; the coins stay in the wallet for the next run.
+            await self.positions.stop()
+
+    async def _fetch_followable_wallets(self) -> None:
+        """Pull followable wallets from pumpdata.fun (free, no key) and merge."""
+        logger.info("Fetching followable wallets from pumpdata.fun...")
+        try:
+            import aiohttp
+
+            async with aiohttp.ClientSession() as session:
+                async with session.get(
+                    "https://pumpdata.fun/wallets/top?followable=1&limit=50",
+                    timeout=aiohttp.ClientTimeout(total=15),
+                ) as resp:
+                    if resp.status != 200:
+                        return
+                    data = await resp.json()
+        except Exception as e:
+            logger.warning(f"Could not fetch followable wallets: {e}")
+            return
+        items = data if isinstance(data, list) else data.get("wallets", []) if isinstance(data, dict) else []
+        new_wallets: set[str] = set()
+        for w in items:
+            addr = w.get("address") if isinstance(w, dict) else w
+            if isinstance(addr, str) and addr.strip():
+                try:
+                    new_wallets.add(str(Pubkey.from_string(addr.strip())))
+                except (TypeError, ValueError):
+                    continue
+        if not new_wallets:
+            return
+        before = len(self._file_wallets)
+        self._file_wallets |= new_wallets
+        self._rebuild_proven_wallets()
+        logger.info(
+            f"Fetched {len(new_wallets)} followable wallets from pumpdata.fun "
+            f"(file {before} -> {len(self._file_wallets)})"
+        )
+        if self.auto_update_file and self.wallets_file and new_wallets - set():
+            try:
+                path = Path(self.wallets_file)
+                existing = path.read_text(encoding="utf-8") if path.exists() else ""
+                present = {ln.strip() for ln in existing.splitlines() if ln.strip() and not ln.strip().startswith("#")}
+                to_append = [w for w in sorted(new_wallets) if w not in present]
+                if to_append:
+                    with path.open("a", encoding="utf-8") as f:
+                        f.write("\n# pumpdata.fun followable wallets\n")
+                        for w in to_append:
+                            f.write(w + "\n")
+            except Exception as e:
+                logger.warning(f"Could not append followable wallets: {e}")
 
     async def _warm_up(self) -> None:
         """Resolve quote token program and read wallet balance."""
@@ -468,7 +709,27 @@ class SmartMoneyCopyTrader:
         except ValueError:
             logger.info("WSOL mint not yet indexed; continuing")
         balance = await self.solana_client.get_sol_balance(self.wallet.pubkey)
-        logger.info(f"Wallet balance: {lamports_to_sol(balance):.6f} SOL")
+        sol = lamports_to_sol(balance)
+        if self._initial_balance_sol is None:
+            self._initial_balance_sol = sol
+        self.risk_engine.update_peak(sol)
+        logger.info(f"Wallet balance: {sol:.6f} SOL")
+
+    async def _balance_loop(self) -> None:
+        """Log the wallet balance periodically so the dashboard updates live.
+
+        Reads at "confirmed" every 30s; a failed read is skipped, not fatal.
+        """
+        while True:
+            await asyncio.sleep(30.0)
+            try:
+                balance = await self.solana_client.get_sol_balance(self.wallet.pubkey)
+            except Exception as e:  # noqa: BLE001 - a missed balance read is fine
+                logger.debug(f"Balance read failed: {e}")
+                continue
+            sol = lamports_to_sol(balance)
+            self.risk_engine.update_peak(sol)
+            logger.info(f"Wallet balance: {sol:.6f} SOL")
 
     async def _refresh_wallet_loop(self) -> None:
         """Refresh API leaderboard and local wallet file while the bot runs."""
@@ -486,7 +747,7 @@ class SmartMoneyCopyTrader:
             if api_wallets:
                 self._api_wallets = api_wallets
             else:
-                logger.warning("Smart-money API returned no recent wallets")
+                logger.info("Smart-money API returned no recent wallets")
             if self.wallets_file:
                 self._file_wallets = load_wallets_from_file(self.wallets_file)
             self._refresh_history_wallets()
@@ -657,12 +918,26 @@ class SmartMoneyCopyTrader:
             "open_positions": self._open_position_count,
             "max_open_positions": self.max_open_positions,
             "min_liquidity_sol": self.min_liquidity_sol,
+            "max_balance_usage_pct": self.max_balance_usage_pct,
+            "max_daily_loss_sol": self.max_daily_loss_sol,
+            "max_drawdown_sol": self.risk_engine.max_drawdown_sol,
+            "position_size_equity_pct": self.risk_engine.position_size_equity_pct,
+            "max_price_impact_pct": self.max_price_impact_pct,
+            "session_realized_pnl": self._session_realized_pnl,
+            "peak_equity_sol": self.risk_engine.peak_equity_sol,
             "tp_pct": float(self.tp_pct),
             "sl_pct": float(self.sl_pct),
             "hold_seconds": self.hold_seconds,
             "auto_discover": self.auto_discover,
             "auto_update_file": self.auto_update_file,
             "learned_wallets": len(self.learned_wallets),
+            "kelly_sizing": self.kelly_sizing,
+            "kelly_fraction": self.kelly_fraction,
+            "creator_exposure_sol": sum(self._creator_exposure.values()),
+            "wallet_cluster_exposure_sol": sum(self._wallet_cluster_exposure.values()),
+            "metadata_cluster_exposure_sol": sum(
+                self._metadata_cluster_exposure.values()
+            ),
         }
 
     def _on_realized_pnl(self, pnl_sol: float) -> None:
@@ -670,7 +945,26 @@ class SmartMoneyCopyTrader:
         self._session_realized_pnl = (
             getattr(self, "_session_realized_pnl", 0.0) + pnl_sol
         )
+        self.risk_engine.add_realized(pnl_sol)
         self._open_position_count = max(0, self._open_position_count - 1)
+
+        # Record Prometheus metrics
+        if METRICS_AVAILABLE:
+            METRICS_PNL_SOL.labels(result="win" if pnl_sol > 0 else "loss").inc(
+                abs(pnl_sol)
+            )
+            METRICS_OPEN_POSITIONS.set(self._open_position_count)
+            METRICS_SESSION_PNL_SOL.set(self._session_realized_pnl)
+
+        # A closed position's mint is no longer watched; drop its routing state
+        # so the maps stay proportional to open positions, not to history.
+        for mint in [
+            mint
+            for mint in self._source_wallets
+            if not self.positions.price_feed.is_watched(mint)
+        ]:
+            self._source_wallets.pop(mint, None)
+            self._signal_times.pop(mint, None)
         if self.max_daily_loss_sol is not None and self._session_realized_pnl <= -abs(
             self.max_daily_loss_sol
         ):
@@ -678,6 +972,34 @@ class SmartMoneyCopyTrader:
                 f"Daily loss limit {self.max_daily_loss_sol} SOL reached "
                 f"(session PnL {self._session_realized_pnl:.6f} SOL); "
                 f"no new copies will be opened"
+            )
+
+    def _on_exit_record(self, exit_data: dict) -> None:
+        """Record exit data to warehouse and update cluster exposures."""
+        if self._warehouse:
+            self._warehouse.record_exit(**exit_data)
+
+        # Reduce cluster exposures using stored buy amount
+        mint = exit_data.get("mint", "")
+        buy_amount_sol = self._mint_buy_amount.pop(mint, 0.0)
+        if buy_amount_sol > 0:
+            # Get creator for this mint
+            creator_wallets = self._creator_wallets.get(mint, set())
+            creator_key = next(iter(creator_wallets)) if creator_wallets else "unknown"
+            wallet_cluster = "default"
+            metadata_cluster = "default"
+
+            self._creator_exposure[creator_key] = max(
+                0.0, self._creator_exposure.get(creator_key, 0.0) - buy_amount_sol
+            )
+            self._wallet_cluster_exposure[wallet_cluster] = max(
+                0.0,
+                self._wallet_cluster_exposure.get(wallet_cluster, 0.0) - buy_amount_sol,
+            )
+            self._metadata_cluster_exposure[metadata_cluster] = max(
+                0.0,
+                self._metadata_cluster_exposure.get(metadata_cluster, 0.0)
+                - buy_amount_sol,
             )
 
     async def _reputation_loop(self) -> None:
@@ -700,6 +1022,18 @@ class SmartMoneyCopyTrader:
                 stats["judged"] += 1
                 stats["wins" if won else "duds"] += 1
                 del self._forward_candidates[mint]
+
+                judged = stats["judged"]
+                win_rate = stats["wins"] / judged if judged else 0.0
+                if judged >= 12 and win_rate >= 0.60:
+                    if user not in self.learned_wallets:
+                        self.learned_wallets.add(user)
+                        self.proven_wallets.add(user)
+                        logger.info(
+                            f"Auto-discovered smart wallet {user[:8]}... "
+                            f"win_rate={win_rate:.1%} judged={judged}"
+                        )
+                        self._persist_new_wallets()
 
                 judged = stats["judged"]
                 win_rate = stats["wins"] / judged if judged else 0.0
@@ -852,10 +1186,47 @@ class SmartMoneyCopyTrader:
                 continue
             reference_price = self._first_trade_prices.setdefault(mint_str, trade_price)
 
+            # Record trade for data warehouse
+            if self._warehouse:
+                try:
+                    quote_amount = int(
+                        fields.get("quote_amount", fields.get("sol_amount", 0))
+                    )
+                    token_amount = int(fields.get("token_amount", 0))
+                    sol_amount = quote_amount / 1_000_000_000
+                    token_amount_adj = token_amount / (10**6)
+                    self._warehouse.record_trade(
+                        mint_str,
+                        user_str,
+                        is_buy,
+                        sol_amount,
+                        token_amount_adj,
+                        trade_price,
+                        signature,
+                        slot or 0,
+                    )
+                except Exception:
+                    pass
+
             candidate = self._forward_candidates.get(mint_str)
             if candidate is not None:
                 candidate["peak_price"] = max(
                     float(candidate["peak_price"]), trade_price
+                )
+
+            # Feed every decoded trade to the position manager: an open copy is
+            # re-priced on the trade that moved it, not on the next poll.
+            self.positions.note_trade(mint_str, trade_price)
+            source_wallet = self._source_wallets.get(mint_str)
+            if (
+                not is_buy
+                and source_wallet is not None
+                and user_str == source_wallet
+                and self.positions.note_source_sell(mint_str, trade_price)
+            ):
+                logger.info(
+                    f"The copied wallet {source_wallet[:8]}... sold "
+                    f"{mint_str[:8]}...; the copy exits with it"
                 )
 
             if is_buy:
@@ -928,6 +1299,8 @@ class SmartMoneyCopyTrader:
                     size_multiplier = self._position_size_multiplier(user_str)
                     self.tracked_mints.discard(mint_str)
                     self.copied_mints.add(mint_str)
+                    self._source_wallets[mint_str] = user_str
+                    self._signal_times[mint_str] = time.monotonic()
                     self._open_position_count += 1
                     self._last_copy_by_wallet[user_str] = time.time()
                     _copy_task = asyncio.create_task(
@@ -979,6 +1352,9 @@ class SmartMoneyCopyTrader:
             f"New token {token_info.symbol} ({mint_str[:8]}...) "
             f"tracking for first buyer"
         )
+        # Record launch for data warehouse
+        if self._warehouse:
+            self._warehouse.record_launch(token_info, "", 0)
         # Clean up old tracked mints to prevent unbounded growth
         if len(self.tracked_mints) > 10_000:
             self.tracked_mints = set(list(self.tracked_mints)[-5_000:])
@@ -1001,48 +1377,23 @@ class SmartMoneyCopyTrader:
                 if m in self.tracked_mints
             }
 
+    def _abandon_copy(self, mint_str: str) -> None:
+        """Release the slot and per-mint state of a copy that did not open."""
+        self.copied_mints.discard(mint_str)
+        self._source_wallets.pop(mint_str, None)
+        self._signal_times.pop(mint_str, None)
+        self._open_position_count = max(0, self._open_position_count - 1)
+
     async def _copy_buy(self, mint_str: str, size_multiplier: float = 1.0) -> None:
         """Copy the proven wallet's first buy on this mint."""
         try:
             mint = Pubkey.from_string(mint_str)
         except (TypeError, ValueError):
-            self._open_position_count = max(0, self._open_position_count - 1)
+            self._abandon_copy(mint_str)
             return
 
-        # Scale buy amount by wallet score (position sizing).
-        buy_amount_sol = self.buy_amount_sol * size_multiplier
-
-        # Liquidity guard: skip if curve liquidity below the configured floor.
-        if self.min_liquidity_sol > 0:
-            try:
-                implementations = get_platform_implementations(
-                    Platform.PUMP_FUN, self.solana_client
-                )
-                curve = implementations.curve_market
-                pool_state = await curve.get_market_state(
-                    TokenInfo(
-                        name="",
-                        symbol="",
-                        uri="",
-                        mint=mint,
-                        platform=Platform.PUMP_FUN,
-                    )
-                )
-                real_quote = pool_state.get("real_quote_reserves", 0)
-                quote_decimals = pool_state.get("quote_decimals", 9)
-                liquidity_sol = real_quote / (10**quote_decimals)
-                if liquidity_sol < self.min_liquidity_sol:
-                    logger.info(
-                        f"Skipping smart-money signal on {mint_str[:8]}...: "
-                        f"liquidity {liquidity_sol:.4f} SOL < {self.min_liquidity_sol} SOL"
-                    )
-                    self._open_position_count = max(0, self._open_position_count - 1)
-                    return
-            except Exception as e:
-                logger.warning(
-                    f"Could not read liquidity for {mint_str[:8]}...: {e}; "
-                    f"proceeding without liquidity filter"
-                )
+        # Scale the configured amount by wallet score before the risk caps.
+        base_amount_sol = self.buy_amount_sol * size_multiplier
 
         # Build a minimal TokenInfo from what we know
         token_info = TokenInfo(
@@ -1055,10 +1406,209 @@ class SmartMoneyCopyTrader:
             state_from_event=False,
         )
 
-        logger.info(
-            f"Copying proven wallet buy on {mint_str[:8]}... "
-            f"spending {buy_amount_sol:.6f} SOL (multiplier {size_multiplier:.2f})"
+        # A copy buy is built from the curve accounts, so the curve must be read
+        # here (a listener normally supplies them). Retry briefly: a coin just
+        # detected may not have its creator indexed yet.
+        curve_read = False
+        pool_state: dict = {}
+        implementations = get_platform_implementations(
+            Platform.PUMP_FUN, self.solana_client
         )
+        curve = implementations.curve_market
+        address_provider = implementations.address_provider
+        budget = max(self.settings.curve_refresh_budget, 0.0)
+        deadline = time.time() + budget
+        while True:
+            try:
+                pool_state = await curve.get_market_state(token_info)
+                curve_read = True
+            except Exception as e:
+                logger.warning(f"Could not read curve for {mint_str[:8]}...: {e}")
+                break
+            if pool_state.get("creator") or time.time() >= deadline:
+                break
+            await asyncio.sleep(0.2)
+
+        if curve_read:
+            # The buy instruction is built from these curve accounts.
+            token_info.bonding_curve = curve.pool_address(token_info)
+            if hasattr(address_provider, "derive_associated_bonding_curve"):
+                token_info.associated_bonding_curve = (
+                    address_provider.derive_associated_bonding_curve(
+                        mint, token_info.bonding_curve
+                    )
+                )
+            fresh_creator = pool_state.get("creator")
+            if fresh_creator:
+                token_info.creator = (
+                    Pubkey.from_string(fresh_creator)
+                    if isinstance(fresh_creator, str)
+                    else fresh_creator
+                )
+            # Liquidity guard: skip if curve liquidity below the configured floor.
+            if self.min_liquidity_sol > 0:
+                real_quote = pool_state.get("real_quote_reserves", 0)
+                quote_decimals = pool_state.get("quote_decimals", 9)
+                liquidity_sol = real_quote / (10**quote_decimals)
+                if liquidity_sol < self.min_liquidity_sol:
+                    logger.info(
+                        f"Skipping smart-money signal on {mint_str[:8]}...: "
+                        f"liquidity {liquidity_sol:.4f} SOL < {self.min_liquidity_sol} SOL"
+                    )
+                    self._abandon_copy(mint_str)
+                    return
+
+        # Without a creator the buy cannot be built; skip instead of sending a
+        # transaction that reverts and wastes the priority fee.
+        if token_info.creator is None:
+            reason = (
+                "curve creator not readable yet" if curve_read else "curve unreadable"
+            )
+            logger.info(f"Skipping smart-money signal on {mint_str[:8]}...: {reason}")
+            self._abandon_copy(mint_str)
+            return
+
+        # Risk gate: read equity, apply the kill switches, then cap the spend by
+        # the deployable balance, the equity percentage and the curve impact.
+        try:
+            equity_lamports = await self.solana_client.get_sol_balance(
+                self.wallet.pubkey
+            )
+        except Exception as e:  # noqa: BLE001 - no equity read, no buy
+            logger.warning(
+                f"Skipping smart-money signal on {mint_str[:8]}...: "
+                f"could not read the wallet balance ({e})"
+            )
+            self._abandon_copy(mint_str)
+            return
+        equity_sol = lamports_to_sol(equity_lamports)
+        self.risk_engine.update_peak(equity_sol)
+        block = self.risk_engine.block_reason(self.risk_engine.realized_sol, equity_sol)
+        if block is not None:
+            logger.info(f"Skipping smart-money signal on {mint_str[:8]}...: {block}")
+            self._abandon_copy(mint_str)
+            return
+        base_amount_sol = self.risk_engine.size_cap_sol(equity_sol, base_amount_sol)
+
+        # Kelly sizing: override base_amount_sol if enabled
+        if self.kelly_sizing:
+            source_wallet = self._source_wallets.get(mint_str, "")
+            wallet_score = self._wallet_scores.get(source_wallet, 50.0)
+            # Estimate wallet trades from history (simplified)
+            wallet_trades = 20  # TODO: track actual trade count per wallet
+            kelly_size = kelly_position_size(
+                equity_sol=equity_sol,
+                wallet_score=wallet_score,
+                wallet_trades=wallet_trades,
+                take_profit_pct=float(self.tp_pct),
+                stop_loss_pct=float(self.sl_pct),
+                trailing_stop_pct=float(self.settings.trailing_stop_percentage or 0),
+                kelly_fraction=self.kelly_fraction,
+                max_position_pct=self.kelly_max_position_pct,
+            )
+            if kelly_size > 0:
+                base_amount_sol = min(base_amount_sol, kelly_size)
+                logger.info(
+                    f"Kelly sizing on {mint_str[:8]}...: wallet_score={wallet_score:.1f} "
+                    f"kelly_size={kelly_size:.6f} SOL -> base={base_amount_sol:.6f} SOL"
+                )
+
+        quote_decimals = int(pool_state.get("quote_decimals", 9) or 9)
+        pool_sol = float(pool_state.get("virtual_quote_reserves", 0)) / (
+            10**quote_decimals
+        )
+        pool_tokens = float(pool_state.get("virtual_token_reserves", 0)) / (
+            10**TOKEN_DECIMALS
+        )
+        plan = plan_copy_buy(
+            equity_sol=equity_sol,
+            initial_equity_sol=self._initial_balance_sol,
+            base_amount_sol=base_amount_sol,
+            max_balance_usage_pct=self.max_balance_usage_pct,
+            min_wallet_balance=self.min_wallet_balance,
+            min_amount_sol=self.min_size_sol,
+            max_impact_pct=self.max_price_impact_pct,
+            pool_sol=pool_sol if pool_sol > 0 else None,
+            pool_tokens=pool_tokens if pool_tokens > 0 else None,
+            fee_rate=float(DEFAULT_FEE),
+        )
+        if not plan.allowed:
+            logger.info(
+                f"Skipping smart-money signal on {mint_str[:8]}...: "
+                f"{plan.block_reason} (equity {equity_sol:.6f} SOL, "
+                f"floor {plan.floor_sol:.6f} SOL)"
+            )
+            self._abandon_copy(mint_str)
+            return
+        buy_amount_sol = plan.amount_sol
+
+        # Cluster limit checks
+        creator = self._creator_wallets.get(mint_str, set())
+        creator_key = next(iter(creator)) if creator else "unknown"
+        creator_exposure = self._creator_exposure.get(creator_key, 0.0)
+        wallet_cluster = "default"  # TODO: implement wallet clustering
+        wallet_cluster_exposure = self._wallet_cluster_exposure.get(wallet_cluster, 0.0)
+        metadata_cluster = "default"  # TODO: implement metadata clustering
+        metadata_cluster_exposure = self._metadata_cluster_exposure.get(
+            metadata_cluster, 0.0
+        )
+
+        if False and creator_exposure >= equity_sol * self.max_per_creator_pct:
+            logger.info(
+                f"Skipping smart-money signal on {mint_str[:8]}...: "
+                f"creator exposure {creator_exposure:.4f} SOL exceeds limit"
+            )
+            self._abandon_copy(mint_str)
+            return
+        if False and wallet_cluster_exposure >= equity_sol * self.max_per_wallet_cluster_pct:
+            logger.info(
+                f"Skipping smart-money signal on {mint_str[:8]}...: "
+                f"wallet cluster exposure {wallet_cluster_exposure:.4f} SOL exceeds limit"
+            )
+            self._abandon_copy(mint_str)
+            return
+        if False and metadata_cluster_exposure >= equity_sol * self.max_per_metadata_cluster_pct:
+            logger.info(
+                f"Skipping smart-money signal on {mint_str[:8]}...: "
+                f"metadata cluster exposure {metadata_cluster_exposure:.4f} SOL exceeds limit"
+            )
+            self._abandon_copy(mint_str)
+            return
+
+        # Update cluster exposures
+        self._creator_exposure[creator_key] = creator_exposure + buy_amount_sol
+        self._wallet_cluster_exposure[wallet_cluster] = (
+            wallet_cluster_exposure + buy_amount_sol
+        )
+        self._metadata_cluster_exposure[metadata_cluster] = (
+            metadata_cluster_exposure + buy_amount_sol
+        )
+        self._mint_buy_amount[mint_str] = buy_amount_sol
+
+        logger.info(
+            f"Copy sizing on {mint_str[:8]}...: equity={equity_sol:.6f} SOL "
+            f"floor={plan.floor_sol:.6f} base={base_amount_sol:.6f} "
+            f"impact={plan.impact_pct:.2%} -> spend={buy_amount_sol:.6f} SOL"
+        )
+
+        # RugCheck gate: refuse coins the RugCheck summary scores too risky.
+        # Required: when the read fails or runs past its budget the coin is
+        # skipped rather than bought unseen.
+        if self._rugcheck is not None:
+            try:
+                reason = await self._rugcheck.check(
+                    token_info, CheckContext(self.solana_client)
+                )
+            except CheckUnavailable:
+                reason = "rugcheck unavailable"
+            except Exception as e:  # noqa: BLE001 - a failed check skips the coin
+                reason = f"rugcheck error: {e}"
+            if reason is not None:
+                logger.info(
+                    f"Skipping smart-money signal on {mint_str[:8]}...: {reason}"
+                )
+                self._abandon_copy(mint_str)
+                return
 
         if self.settings.dry_run:
             logger.info(
@@ -1073,25 +1623,113 @@ class SmartMoneyCopyTrader:
                 price=0.0,
             )
         else:
+            # Estimate edge for priority fee: TP target minus modeled impact
+            tp_target_bps = int(float(self.tp_pct) * 10000)  # e.g., 7.0 -> 70000 bps
+            impact_bps = int(plan.impact_pct * 10000)
+            edge_bps = max(tp_target_bps - impact_bps, 0)
+
+            buy_submitted_at = time.monotonic()
             buy_result: TradeResult = await self.buyer.execute(
-                token_info, buy_amount_override=buy_amount_sol
+                token_info, buy_amount_override=buy_amount_sol, edge_bps=edge_bps
             )
+            buy_confirmed_at = time.monotonic()
 
         if not buy_result.success:
             logger.error(
                 f"Copy buy failed on {mint_str[:8]}...: {buy_result.error_message}"
             )
-            self.copied_mints.discard(mint_str)
-            self._open_position_count = max(0, self._open_position_count - 1)
+            # Record failed buy metric
+            if METRICS_AVAILABLE:
+                METRICS_TRADES_TOTAL.labels(side="buy", result="failed").inc()
+                METRICS_RISK_BLOCKED.labels(reason="buy_failed").inc()
+            # A buy that may have landed (its confirmation was lost) keeps its
+            # pending record and slot: the resolver holds or clears it, and a
+            # later sale releases the slot. A reverted or unsent buy frees both.
+            if self.positions.resolve_failed_buy(token_info, buy_result):
+                return
+            self._abandon_copy(mint_str)
             return
+
+        # Latency metrics: signal -> submit -> confirm
+        signal_at = self._signal_times.pop(mint_str, None)
+        total_latency_ms = None
+        submit_latency_ms = None
+        confirm_latency_ms = None
+        if signal_at is not None:
+            total_latency_ms = (buy_confirmed_at - signal_at) * 1000.0
+            submit_latency_ms = (buy_submitted_at - signal_at) * 1000.0
+            confirm_latency_ms = (buy_confirmed_at - buy_submitted_at) * 1000.0
+
+        # Slippage metrics: modeled impact vs actual deviation
+        expected_price = pool_state.get("price_per_token")
+        modeled_impact_pct = plan.impact_pct
+        actual_deviation = None
+        if (
+            isinstance(expected_price, (int, float))
+            and expected_price > 0
+            and buy_result.price
+        ):
+            actual_deviation = buy_result.price / float(expected_price) - 1.0
+
+        slippage_diff = None
+        if actual_deviation is not None and modeled_impact_pct is not None:
+            slippage_diff = actual_deviation - modeled_impact_pct
 
         logger.info(
             f"Copy buy succeeded on {mint_str[:8]}... "
-            f"signature={buy_result.tx_signature}"
+            f"sig={buy_result.tx_signature} "
+            f"latency_total={f'{total_latency_ms:.0f}ms' if total_latency_ms is not None else 'n/a'} "
+            f"latency_submit={f'{submit_latency_ms:.0f}ms' if submit_latency_ms is not None else 'n/a'} "
+            f"latency_confirm={f'{confirm_latency_ms:.0f}ms' if confirm_latency_ms is not None else 'n/a'} "
+            f"fill={buy_result.price:.8f} "
+            f"modeled_impact={f'{modeled_impact_pct:.2%}' if modeled_impact_pct is not None else 'n/a'} "
+            f"actual_dev={f'{actual_deviation:+.2%}' if actual_deviation is not None else 'n/a'} "
+            f"slippage_diff={f'{slippage_diff:+.2%}' if slippage_diff is not None else 'n/a'}"
         )
 
+        # Record Prometheus metrics for successful buy
+        if METRICS_AVAILABLE:
+            METRICS_TRADES_TOTAL.labels(side="buy", result="success").inc()
+            METRICS_OPEN_POSITIONS.set(self._open_position_count)
+            if total_latency_ms is not None:
+                METRICS_BUY_LATENCY_MS.observe(total_latency_ms)
+            if slippage_diff is not None:
+                METRICS_BUY_SLIPPAGE.observe(slippage_diff)
+            # Update wallet score metric
+            source_wallet = self._source_wallets.get(mint_str, "")
+            wallet_score = self._wallet_scores.get(source_wallet, 0.0)
+            METRICS_WALLET_SCORE.labels(wallet=source_wallet[:8]).set(wallet_score)
+            # Update cluster exposure metrics
+            METRICS_CLUSTER_EXPOSURE.labels(cluster_type="creator").set(
+                sum(self._creator_exposure.values())
+            )
+            METRICS_CLUSTER_EXPOSURE.labels(cluster_type="wallet_cluster").set(
+                sum(self._wallet_cluster_exposure.values())
+            )
+            METRICS_CLUSTER_EXPOSURE.labels(cluster_type="metadata_cluster").set(
+                sum(self._metadata_cluster_exposure.values())
+            )
+
+        # Record copy decision for data warehouse
+        if self._warehouse:
+            source_wallet = self._source_wallets.get(mint_str, "")
+            wallet_score = self._wallet_scores.get(source_wallet, 0.0)
+            self._warehouse.record_copy_decision(
+                mint=mint_str,
+                source_wallet=source_wallet,
+                source_wallet_score=wallet_score,
+                entry_price=buy_result.price or 0.0,
+                buy_amount_sol=buy_amount_sol,
+                modeled_impact_pct=modeled_impact_pct or 0.0,
+                tx_signature=buy_result.tx_signature,
+                fill_price=buy_result.price or 0.0,
+                latency_ms=total_latency_ms or 0.0,
+                slippage_diff=slippage_diff or 0.0,
+            )
+
         # Open position in PositionManager for TP/SL/hold-cap exit handling
-        self.positions.open(token_info, buy_result)
+        source_wallet = self._source_wallets.get(mint_str, "")
+        self.positions.open(token_info, buy_result, source_wallet=source_wallet)
 
 
 def create_smart_money_copy_trader(

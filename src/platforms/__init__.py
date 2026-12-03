@@ -259,13 +259,13 @@ class PlatformFactory:
 
         # Import and register LetsBonk platform
         try:
+            from platforms.launchlab.cpmm_market import CpmmMarket
             from platforms.letsbonk import (
                 LetsBonkAddressProvider,
                 LetsBonkCurveManager,
                 LetsBonkEventParser,
                 LetsBonkInstructionBuilder,
             )
-            from platforms.launchlab.cpmm_market import CpmmMarket
 
             self.registry.register_platform(
                 Platform.LETS_BONK,
@@ -280,13 +280,13 @@ class PlatformFactory:
             print(f"Warning: Could not register LetsBonk platform: {e}")
 
         try:
+            from platforms.launchlab.cpmm_market import CpmmMarket
             from platforms.stonkfun import (
                 StonkFunAddressProvider,
                 StonkFunCurveManager,
                 StonkFunEventParser,
                 StonkFunInstructionBuilder,
             )
-            from platforms.launchlab.cpmm_market import CpmmMarket
 
             self.registry.register_platform(
                 Platform.STONK_FUN,

@@ -38,7 +38,6 @@ _SECRET_QUERY = re.compile(
 # this opaque is never a route name.
 _SECRET_PATH_SEGMENT = re.compile(r"/[A-Za-z0-9_-]{20,}(?=[/?\s\"\']|$)")
 
-# user:password@host
 _URL_USERINFO = re.compile(r"(?<=//)[^/@\s]+(?=@)")
 
 REDACTED = "***"

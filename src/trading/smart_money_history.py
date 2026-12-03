@@ -13,7 +13,7 @@ from solders.pubkey import Pubkey
 
 SOL_QUOTE_MINT = str(Pubkey.default())
 HISTORY_MAX_AGE_SECONDS = 7 * 24 * 60 * 60
-HISTORY_MIN_TRADES = 12
+HISTORY_MIN_TRADES = 5
 HISTORY_BUNDLE_MIN_WALLETS = 3
 
 
@@ -409,7 +409,7 @@ class WalletScore:
 
 def _profit_factor(wins: list[float], losses: list[float]) -> float:
     gross_win = sum(w for w in wins if w > 0)
-    gross_loss = abs(sum(l for l in losses if l < 0))
+    gross_loss = abs(sum(loss for loss in losses if loss < 0))
     if gross_loss == 0:
         return float("inf") if gross_win > 0 else 0.0
     return gross_win / gross_loss
@@ -453,7 +453,7 @@ def compute_wallet_score(
 
 
 def select_top_scored_wallets(
-    discovery: HistoryDiscovery,
+    _discovery: HistoryDiscovery,
     wallet_pnls: dict[str, list[float]],
     *,
     min_score: float = 70.0,

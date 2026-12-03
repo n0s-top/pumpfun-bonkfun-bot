@@ -10,14 +10,21 @@ from __future__ import annotations
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from typing import Iterable
+from typing import TYPE_CHECKING
 
+if TYPE_CHECKING:
+    from collections.abc import Iterable
 
 # pump.fun pool fee each way (1.25%).
 POOL_FEE = 0.0125
 
+# Risk scoring: creator with more than this many launches gets extra risk points.
+MAX_LAUNCHES_FOR_RISK_SCORE = 5
 
-def tokens_received(sol_in_pool: float, tokens_in_pool: float, sol_spent: float) -> float:
+
+def tokens_received(
+    sol_in_pool: float, tokens_in_pool: float, sol_spent: float
+) -> float:
     """Tokens actually received for `sol_spent`, fee applied."""
     if sol_in_pool <= 0 or tokens_in_pool <= 0 or sol_spent <= 0:
         return 0.0
@@ -26,12 +33,16 @@ def tokens_received(sol_in_pool: float, tokens_in_pool: float, sol_spent: float)
     return tokens_in_pool - k / (sol_in_pool + after_fee)
 
 
-def sol_received(sol_in_pool: float, tokens_in_pool: float, tokens_sold: float) -> float:
+def sol_received(
+    sol_in_pool: float, tokens_in_pool: float, tokens_sold: float
+) -> float:
     """SOL actually received for `tokens_sold`, fee applied."""
     if sol_in_pool <= 0 or tokens_in_pool <= 0 or tokens_sold <= 0:
         return 0.0
     k = sol_in_pool * tokens_in_pool
-    new_sol = k / (tokens_in_pool - tokens_sold) if tokens_in_pool > tokens_sold else 0.0
+    new_sol = (
+        k / (tokens_in_pool - tokens_sold) if tokens_in_pool > tokens_sold else 0.0
+    )
     if new_sol <= 0:
         return 0.0
     gross = new_sol - sol_in_pool
@@ -61,7 +72,9 @@ class TokenScore:
     score: float = 0.0
 
     @classmethod
-    def from_events(cls, events: Iterable[TradeEvent], window_seconds: int = 60) -> "TokenScore":
+    def from_events(
+        cls, events: Iterable[TradeEvent], window_seconds: int = 60
+    ) -> TokenScore:
         """Score from a stream of trade events within the first `window_seconds`."""
         events = list(events)
         if not events:
@@ -98,7 +111,7 @@ class DevWalletHistory:
 
     launches: list[dict] = field(default_factory=list)
 
-    def record(self, mint: str, graduated: bool, rug: bool, time: datetime) -> None:
+    def record(self, mint: str, *, graduated: bool, rug: bool, time: datetime) -> None:
         self.launches.append(
             {"mint": mint, "graduated": graduated, "rug": rug, "time": time}
         )
@@ -109,11 +122,11 @@ class DevWalletHistory:
 
     @property
     def rug_count(self) -> int:
-        return sum(1 for l in self.launches if l["rug"])
+        return sum(1 for launch in self.launches if launch["rug"])
 
     @property
     def grad_count(self) -> int:
-        return sum(1 for l in self.launches if l["graduated"])
+        return sum(1 for launch in self.launches if launch["graduated"])
 
     @property
     def rug_rate(self) -> float:
@@ -125,9 +138,9 @@ class DevWalletHistory:
         """True if creator launched >threshold tokens in window_hours."""
         if not self.launches:
             return False
-        now = max(l["time"] for l in self.launches)
+        now = max(launch["time"] for launch in self.launches)
         cutoff = now - timedelta(hours=window_hours)
-        recent = [l for l in self.launches if l["time"] >= cutoff]
+        recent = [launch for launch in self.launches if launch["time"] >= cutoff]
         return len(recent) > threshold
 
     def risk_score(self) -> float:
@@ -135,7 +148,7 @@ class DevWalletHistory:
         score = self.rug_rate * 100.0
         if self.is_serial_deployer():
             score += 50.0
-        if self.launch_count > 5:
+        if self.launch_count > MAX_LAUNCHES_FOR_RISK_SCORE:
             score += 10.0
         return score
 
@@ -159,7 +172,9 @@ class ReplayEngine:
 
     trades: list[ReplayTrade] = field(default_factory=list)
     realized_sol: float = 0.0
-    _open: dict[str, list[ReplayTrade]] = field(default_factory=lambda: defaultdict(list))
+    _open: dict[str, list[ReplayTrade]] = field(
+        default_factory=lambda: defaultdict(list)
+    )
 
     def add_trade(self, trade: ReplayTrade) -> None:
         self.trades.append(trade)
@@ -172,7 +187,11 @@ class ReplayEngine:
             while remaining > 0 and open_lots:
                 lot = open_lots[0]
                 take = min(remaining, lot.quantity)
-                pnl = (trade.price - lot.price) * take - trade.fee_sol - trade.slippage_sol
+                pnl = (
+                    (trade.price - lot.price) * take
+                    - trade.fee_sol
+                    - trade.slippage_sol
+                )
                 self.realized_sol += pnl
                 lot.quantity -= take
                 remaining -= take

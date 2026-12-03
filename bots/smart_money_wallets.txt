@@ -5,126 +5,340 @@
 
 # ===== ORIGINAL COPYPMPFUN TOP 25 (7d Realized PnL) =====
 # 01 badabeep  +$78,336 (1,082 SOL) 7d
-HJvA1AuetuTPYdeEqntxroXWjw8iTBwx1Ly5w6UsJxXp
+# [pruned 2026-12-03] HJvA1AuetuTPYdeEqntxroXWjw8iTBwx1Ly5w6UsJxXp
 # 02 Bagora  +$42,198 (583 SOL) 7d
-2NA3p8Dvo8qWzYyJ7rwTaVZD66EH2eq2NSyFCScsbhHW
+# [pruned 2026-12-03] 2NA3p8Dvo8qWzYyJ7rwTaVZD66EH2eq2NSyFCScsbhHW
 # 03 AV7  +$39,679 (549 SOL) 7d
-AV7PjXHL5JXZ1YoYRoN9Dsstg1x2UciBupMCXcJP8gUz
+# [pruned 2026-12-03] AV7PjXHL5JXZ1YoYRoN9Dsstg1x2UciBupMCXcJP8gUz
 # 04 cupsey  +$35,501 (491 SOL) 7d
 6DQAGJT7VZPVBsuG4kn3AvpyHCEi7B2RFFvMZdbqQqqP
 # 05 Gladey  +$34,078 (471 SOL) 7d
 GeUnv1jmtviRbR7Gu1JnXSGkUMUgFVBHuEVQVpTaUX1W
 # 06 Tarzan  +$31,209 (431 SOL) 7d
-ZK9wkZYz5fk8XyqZPEV87V2tDz1B8HWAd6M4P1DT1dT
+# [pruned 2026-12-03] ZK9wkZYz5fk8XyqZPEV87V2tDz1B8HWAd6M4P1DT1dT
 # 07 baobaoo  +$30,777 (425 SOL) 7d
 4n6XhGZV4itbUwg6yU7xWTqmtH3mzAuQBBD7KK8LFn5s
 # 08 RichardStark  +$30,330 (419 SOL) 7d
-7hLQpQiu8zuif4HziMZidbJcthxUk3EF5G7zhSdUosQW
+# [pruned 2026-12-03] 7hLQpQiu8zuif4HziMZidbJcthxUk3EF5G7zhSdUosQW
 # 09 NateNateNateNat  +$27,462 (379 SOL) 7d
 8ZN71XTdVo8yRovnGLmNgW3Tgniw6A4J3JGLvPD686FP
 # 10 umbreon  +$27,079 (374 SOL) 7d
-8Fxc1gYmuR1fvQsnCXHnFCmimNpUZ4r5gopuVoM1pjvg
+# [pruned 2026-12-03] 8Fxc1gYmuR1fvQsnCXHnFCmimNpUZ4r5gopuVoM1pjvg
 # 11 that1618guy  +$26,686 (369 SOL) 7d
-DJ78WYDTkU5Fo5oJDMyqD7KmXJKQUQMiqsuxvokUdxmh
+# [pruned 2026-12-03] DJ78WYDTkU5Fo5oJDMyqD7KmXJKQUQMiqsuxvokUdxmh
 # 12 DucksTrade  +$25,327 (350 SOL) 7d
-8GHk7X8oCAkNco5eXiGFCzS2wV91UiX2roiCQmHpUJYM
+# [pruned 2026-12-03] 8GHk7X8oCAkNco5eXiGFCzS2wV91UiX2roiCQmHpUJYM
 # 13 charliesheen  +$25,195 (348 SOL) 7d
-6SyxwZkyScv9qEKNPZWqwCAeGUMKcguEkC1i5RT4Xrbe
+# [pruned 2026-12-03] 6SyxwZkyScv9qEKNPZWqwCAeGUMKcguEkC1i5RT4Xrbe
 # 14 InsanelyCutEcha  +$24,280 (335 SOL) 7d
 F34Pd6DgZKE6iRDe5CRLauHSaonkqxZHv9dSjsR7syJd
 # 15 gar0u  +$23,205 (320 SOL) 7d
 649ot18fccD6Mc9V4aHWTdoSVCuqAEtg9aWuxBA9cRoU
 # 16 eggworm  +$20,850 (288 SOL) 7d
-5r8gmTN3uTq7pHjaCQhbJJYNsegNDdoHdhrhgoyqtopa
+# [pruned 2026-12-03] 5r8gmTN3uTq7pHjaCQhbJJYNsegNDdoHdhrhgoyqtopa
 # 17 6figP  +$19,463 (269 SOL) 7d
-AaA4XWwka8mNa1xt6qMNUmk4nUqEyQBbMN4nBnpyBdD3
+# [pruned 2026-12-03] AaA4XWwka8mNa1xt6qMNUmk4nUqEyQBbMN4nBnpyBdD3
 # 18 xHeme  +$19,217 (266 SOL) 7d
-Drm7RutuXmaxPVKXR6z62BzP85vB6afu7R4vTDvxKbV5
+# [pruned 2026-12-03] Drm7RutuXmaxPVKXR6z62BzP85vB6afu7R4vTDvxKbV5
 # 19 limfork  +$19,133 (264 SOL) 7d
 BQVz7fQ1WsQmSTMY3umdPEPPTm1sdcBcX9sP7o6kPRmB
 # 20 latentliq  +$17,762 (245 SOL) 7d
-C7M1Nqb3HmfSvuKPcsfSdqF4aqUB4GQwPcQYszZqJp8h
+# [pruned 2026-12-03] C7M1Nqb3HmfSvuKPcsfSdqF4aqUB4GQwPcQYszZqJp8h
 # 21 xet  +$17,566 (243 SOL) 7d
 6HRXKEeHWC8D3UUy49Ug3dy6Yz7X2MY1mNykL36WmMvu
 # 22 notdecu  +$17,261 (239 SOL) 7d
 4vw54BmAogeRV3vPKWyFet5yf8DTLcREzdSzx4rw9Ud9
 # 23 AlphaNarrative  +$17,170 (237 SOL) 7d
-A7VuLdH9jWiyjpX5JM4ZxoR6DUgNYqv7GDGTjbk2WRoZ
+# [pruned 2026-12-03] A7VuLdH9jWiyjpX5JM4ZxoR6DUgNYqv7GDGTjbk2WRoZ
 # 24 ogantd  +$16,821 (232 SOL) 7d
-215nhcAHjQQGgwpQSJQ7zR26etbjjtVdW74NLzwEgQjP
+# [pruned 2026-12-03] 215nhcAHjQQGgwpQSJQ7zR26etbjjtVdW74NLzwEgQjP
 # 25 Bankerzz  +$16,602 (230 SOL) 7d
-VTd8fTsCkWTdtxtJvURJemNDuq9RCDh5uBhggUrBU15
+# [pruned 2026-12-03] VTd8fTsCkWTdtxtJvURJemNDuq9RCDh5uBhggUrBU15
 
 # ===== ADDITIONAL PROVEN WALLETS (solwallettracker / Subglow / kolscan) =====
 # Wugi - ~95% WR | +254 SOL 7d
 862TYSvRYoiHAK3F3WwTRYAfuGiQaGdxedN9AGvRGWo2
 # gr3g - 67% WR (39W/19L) | +568 SOL 7d
-J23qr98GjGJJqKq9CBEnyRhHbmkaVxtTJNNxKu597wsA
+# [pruned 2026-12-03] J23qr98GjGJJqKq9CBEnyRhHbmkaVxtTJNNxKu597wsA
 # trunoest - 60% WR | +177 SOL 7d
 ardinRsN1mNYVeoJWTBsWeYeXvuR9UUDGMsCDKpb6AT
 # Cooker (@CookerFlips) - high WR consistency
 8deJ9xeUvXSJwicYptA9mHsU2rN2pDx37KWzkDkEXhU6
 # solwallettracker consistent performer
-95TWoKkvv2z85EXBzd2z6NwbxH2f54AvwuCA9x3NoKep
+# [pruned 2026-12-03] 95TWoKkvv2z85EXBzd2z6NwbxH2f54AvwuCA9x3NoKep
 # solwallettracker consistent performer
 EqiFgyNw6kgrmYstWyrP8VjKhka7XEmKTZzHSmwpr1Zb
 # solwallettracker consistent performer
-6HJetMbdHBuk3mLUainxAPpBpWzDgYbHGTS2TqDAUSX2
+# [pruned 2026-12-03] 6HJetMbdHBuk3mLUainxAPpBpWzDgYbHGTS2TqDAUSX2
 
 # ===== FRESH 1D LEADERBOARD (copypumpfun.com terminal, 2026-12-02) =====
 # 0xstanczyk #1 +$166,289 1D
-EjhX8RakDRQzxg8YHAPDvVNPp2eog8bWX26KDmhivBhf
+# [pruned 2026-12-03] EjhX8RakDRQzxg8YHAPDvVNPp2eog8bWX26KDmhivBhf
 # Aurelius0121 #2 +$165,598 1D
-9BMzTpSo4URse1oN666pmexhdjpU1vA5p7LtroCFQdLU
+# [pruned 2026-12-03] 9BMzTpSo4URse1oN666pmexhdjpU1vA5p7LtroCFQdLU
 # J777Crypto #3 +$138,931 1D
-4UrFSCrGxgoCtCUBAEZq7ZmPK3Pczkxx7PwYnkBMi1KR
+# [pruned 2026-12-03] 4UrFSCrGxgoCtCUBAEZq7ZmPK3Pczkxx7PwYnkBMi1KR
 # crypto__keys #4 +$124,629 1D
-Bmi9zf27MNN5pjCtyv2Y15TDQoYgcbcmPTxvEoQ6UwWs
+# [pruned 2026-12-03] Bmi9zf27MNN5pjCtyv2Y15TDQoYgcbcmPTxvEoQ6UwWs
 # DotKek69420 #5 +$94,421 1D
-2M2vLX34LXMg24dMEnjWHvRXS1tshpEDRWzmXgV8ENNZ
+# [pruned 2026-12-03] 2M2vLX34LXMg24dMEnjWHvRXS1tshpEDRWzmXgV8ENNZ
 # theveeman #6 +$70,563 1D
-834ZWiqnaK9Byucxq2yWRK59qwjtUvP4pjYK2Zj1SZjS
+# [pruned 2026-12-03] 834ZWiqnaK9Byucxq2yWRK59qwjtUvP4pjYK2Zj1SZjS
 # corleonefnf #7 +$68,493 1D
-FniZYxox48b6FPfJC9XZVAdVT3fQ6dUiXzQ5ZBjUCyz6
+# [pruned 2026-12-03] FniZYxox48b6FPfJC9XZVAdVT3fQ6dUiXzQ5ZBjUCyz6
 # PyroNFT #8 +$56,237 1D
-8tU3fy9cUEsnpnFZ86nvPmD7hkppsVnQbjHyLV2YC7DW
+# [pruned 2026-12-03] 8tU3fy9cUEsnpnFZ86nvPmD7hkppsVnQbjHyLV2YC7DW
 # raretyvm #9 +$46,969 1D
-HQn9ZTCxVWBeXPm7bHv8iNZB78c8MWp6QiuF8RJTH2cK
+# [pruned 2026-12-03] HQn9ZTCxVWBeXPm7bHv8iNZB78c8MWp6QiuF8RJTH2cK
 # boosteryting #10 +$45,498 1D
-EVqxB3F6iUBeWsTpBFQqWwxpqUS8s4NrzgxBvQ2VRbTq
+# [pruned 2026-12-03] EVqxB3F6iUBeWsTpBFQqWwxpqUS8s4NrzgxBvQ2VRbTq
 # mickeymantled #13 +$33,735 1D
-9z332Pxs4xaz7CdE4sYPEHu9a9qrxcUTkbvMXVo1q1Q8
+# [pruned 2026-12-03] 9z332Pxs4xaz7CdE4sYPEHu9a9qrxcUTkbvMXVo1q1Q8
 # justdeeds26 #14 +$26,901 1D
-4FuruDsuAbQBE4iXUfDvhxMj553nmEgKiARfWmiaszi9
+# [pruned 2026-12-03] 4FuruDsuAbQBE4iXUfDvhxMj553nmEgKiARfWmiaszi9
 # lbexplorer #15 +$26,269 1D
-64w4qRu9VGio7U1Asc6B68QDpS8L1McmSn2yyExC6Fii
+# [pruned 2026-12-03] 64w4qRu9VGio7U1Asc6B68QDpS8L1McmSn2yyExC6Fii
 # ilyunow #16 +$23,939 1D
-AcoNeFQsTPYs7ZrH8RMWaxxGJTTQJJ4H5aTXmptaz5UK
+# [pruned 2026-12-03] AcoNeFQsTPYs7ZrH8RMWaxxGJTTQJJ4H5aTXmptaz5UK
 # crypticd22 #17 +$21,297 1D
-4NbdPJQHpD7bQrvuJ8wPuVtaWJeU41JzDyjWwGr9UAVF
+# [pruned 2026-12-03] 4NbdPJQHpD7bQrvuJ8wPuVtaWJeU41JzDyjWwGr9UAVF
 # retardedgains #18 +$20,400 1D
-9djgawmgpGrzt7DQoJ6tA2YW4gQyt3yH19uVZ3e2T3JJ
+# [pruned 2026-12-03] 9djgawmgpGrzt7DQoJ6tA2YW4gQyt3yH19uVZ3e2T3JJ
 # 1mew #19 +$18,143 1D
-7wVoo2tRwPUpP4Wbzu6kMXTDeB5uevt47YSdBZkWpDgs
+# [pruned 2026-12-03] 7wVoo2tRwPUpP4Wbzu6kMXTDeB5uevt47YSdBZkWpDgs
 # bronbroncore #20 +$17,926 1D
-2EJPiGHWCddwUnoWoRHD3dfycjQwDV9iQceshn2HDpht
+# [pruned 2026-12-03] 2EJPiGHWCddwUnoWoRHD3dfycjQwDV9iQceshn2HDpht
 # arun_14159 #21 +$16,644 1D
-4NqDZN9WbMoycg7cCL5GFuX6H6U2U2ZyiGGafmsqKvmH
+# [pruned 2026-12-03] 4NqDZN9WbMoycg7cCL5GFuX6H6U2U2ZyiGGafmsqKvmH
 # DaniWorldwide #22 +$16,139 1D
-3vhdQzvkK6gceaKGQcCcFamFy7veWhHz3JPkHGE8kqbt
+# [pruned 2026-12-03] 3vhdQzvkK6gceaKGQcCcFamFy7veWhHz3JPkHGE8kqbt
 # huatrabbit #23 +$15,946 1D
-FeaP3Xkq48hq3WhPBqM3WuwTqxiaowE6UoQD2GrXd3RR
+# [pruned 2026-12-03] FeaP3Xkq48hq3WhPBqM3WuwTqxiaowE6UoQD2GrXd3RR
 # gabrielageo_ #25 +$13,009 1D
-9AvzCpwPYRVbj2yQWbWGiU2SKox1rVqgZPyTGHRFLHzB
+# [pruned 2026-12-03] 9AvzCpwPYRVbj2yQWbWGiU2SKox1rVqgZPyTGHRFLHzB
 # Chairman_DN #26 +$11,791 1D
-Be24Gbf5KisDk1LcWWZsBn8dvB816By7YzYF5zWZnRR6
+# [pruned 2026-12-03] Be24Gbf5KisDk1LcWWZsBn8dvB816By7YzYF5zWZnRR6
 # NFTDefiFutures #27 +$11,527 1D
-4QVFkerWQtRnnP2HpFLz5c8195AYgCN8vrifKaynuNMA
+# [pruned 2026-12-03] 4QVFkerWQtRnnP2HpFLz5c8195AYgCN8vrifKaynuNMA
 # Bayc364 #28 +$10,777 1D
-k7vL5ZFYYrYH7uS5Am6GeFRCoKrmzDNFjyD7xwfTdMJ
+# [pruned 2026-12-03] k7vL5ZFYYrYH7uS5Am6GeFRCoKrmzDNFjyD7xwfTdMJ
 # Kre1si #29 +$10,701 1D
-ECzLjhAW2LNoLWi1a1YDxePUDimx9R8FLxXtP66vSxMq
+# [pruned 2026-12-03] ECzLjhAW2LNoLWi1a1YDxePUDimx9R8FLxXtP66vSxMq
 # f4vel #30 +$10,481 1D
-FQqe7UPdWcwxcEoS1v5PnRq1cXGdXcCsxBm14XWhS7Zf
+# [pruned 2026-12-03] FQqe7UPdWcwxcEoS1v5PnRq1cXGdXcCsxBm14XWhS7Zf
 # thokani #32 +$8,810 1D
-2QrfK8gf3vBcFfuaCJbFxGk3w1JxwjamGE9aGwdQHFas
+# [pruned 2026-12-03] 2QrfK8gf3vBcFfuaCJbFxGk3w1JxwjamGE9aGwdQHFas
+
+# ===== AUTO-UPDATED by bot @ 2026-12-03T19:12:02 =====
+# 100 new proven wallets (API/history/learned); curated entries above preserved.
+# [pruned 2026-12-03] 13XfHNQTeQ4yMkk7SX5rWTdfW8PDkYCB7hgkGCxJrZ8N
+# [pruned 2026-12-03] 13bEQbWhZsrTmiY9Gg6jbasoyXNq1LxCoysraVcrKK6
+# [pruned 2026-12-03] 14J5zTX3tbMg8guW3b3ArD4HGjpwnYgAJVwurCzf1m6t
+# [pruned 2026-12-03] 2rdP6yNaDUYBGZg8AzggGPFHfpvo8aEFEek1KRZwHhrV
+# [pruned 2026-12-03] 2wKo2PhooybeQHu2kKzy3yJtxXkToEXD84oQgnSDnEHz
+# [pruned 2026-12-03] 33J5VtscmqQW1PPifj32NPT2wUHdCUJpV5infbVYhqNi
+# [pruned 2026-12-03] 35MRFoiAwa2ANERJxnqCTRopzukQDT3S4HqpJBeb8fnk
+# [pruned 2026-12-03] 3P5q8fvzse4p7h5kfqmfR5pcSDDLYKELMHH1AnEcVNJ2
+# [pruned 2026-12-03] 3WU8kNrBQtySKyRiVC1Wn1qfVAahko7fi59GGHVspEtX
+# [pruned 2026-12-03] 3ZDyve3iz8g7aqH5WFdBQU2mFc9STiECbhisQ97c7r6P
+# [pruned 2026-12-03] 3cyyCkDwkrKB1548BLtr9NmbintfvjtJ8xDEAMcpBrM1
+# [pruned 2026-12-03] 3fMcBATKhcYZnsKbYRT9mdheQVsZ526tQRMxeKvn1ZxM
+# [pruned 2026-12-03] 3tyLyij7ijTshnFYg4HbcgoYQfFMzh59CJSG511yexHj
+# [pruned 2026-12-03] 3x4XaBNqA6Nm4uva21Lnx31yt5mi756hScX1NpprqeJ7
+# [pruned 2026-12-03] 3yo7AhDWBN7bMJh7AsGHi8KTC4jBmKLkZVKKA5egwMsU
+# [pruned 2026-12-03] 49tkjZDDtpJSwA3P9xrs73bhEN8LbBfuh4uuug9PF9Zc
+# [pruned 2026-12-03] 4LLrpASiWyGfxhFPexKjXzGdCdC7yA4STC3BCCVpCNDy
+# [pruned 2026-12-03] 4XToh8WKy9Qj2pKqrV667cRibs1VbEjrrQH1jP2VgyBA
+# [pruned 2026-12-03] 4jBFzhDFqMfafcGVvZk6dAcsGYBzuMPTcGdcptiYDmEK
+# [pruned 2026-12-03] 51bfGhaHpATmf5VNUvMxgiRAuvG9puzP5ztrBRwM34wk
+# [pruned 2026-12-03] 56Dee26nh9Uh6kn6S7Pz1qd3GtPGR7snh8VJXsEjBwz9
+# [pruned 2026-12-03] 5BoX6D3a5JcTXp7rNxZ56tctxVkm76KUiJhYeu6ZdDnq
+# [pruned 2026-12-03] 5GogMT9rwxkBonTKeCWxcqpnF9bkT6RkJg1B8yYC8xZ3
+# [pruned 2026-12-03] 5UwmXspLVnWgo7gr66XRwgBU8SAqZ87r8wN2Cnpoz5KK
+# [pruned 2026-12-03] 5ZtzVYRuF7sEhot31S68xHRCKDMkDdFtTp1iujTRjowV
+5vBiZRxLx7kDsmbozipSFSdAsbPUAXqvuhZcX7BvSmUZ
+# [pruned 2026-12-03] 5w8xtjc649Z628jVvJkwQE5p9aMhV2cUSWr8RVV9BieU
+# [pruned 2026-12-03] 61mzXSSzh8io33Jzfdk6M35vwQ23tYrkFHicMpzPhMoS
+# [pruned 2026-12-03] 6L6CtfmmtLR46mahgFNwcDv25P19zZSNtRKBnj2UuLU5
+# [pruned 2026-12-03] 6VxW3JxEaEKWAc7Pka31oqapMRfCT2i6m1xMoGspG4x4
+# [pruned 2026-12-03] 6e19Ta8J1KdBiiBDXRUEwSpKJtftRAoJPxVYbrVQZ8Pb
+# [pruned 2026-12-03] 72Mz9Uf29MVsoPBntff4my65gjXWe7tmhYeCJw6X3s2C
+# [pruned 2026-12-03] 7Cqn3nF2g2KibUP77oAzR66guCduqqQF3Fu1jhmNhLV9
+# [pruned 2026-12-03] 7nVLL74M95ZxdgktDJSD5EYvAh879fTRUDC1HrUCNPHU
+# [pruned 2026-12-03] 7q62PPf2EDs7MXQJtoofZmep3coEaz7MHD5yHZ5zabcJ
+# [pruned 2026-12-03] 7z69D75Rs7nGVTaZU5RqVWdgfA7B1XNqeGsPDrJNgQR4
+# [pruned 2026-12-03] 87RD6rbSbE5DVBd1Zr9eWFmBP8XVCoukHp9kZr2YMKty
+# [pruned 2026-12-03] 8BNzMnM8C5zooNV1gkZA52kuGLbrZr6ERnyqZNeosTx9
+# [pruned 2026-12-03] 8LVxSAs4oAZ1Ec2t4Yt7LsTu6cAGvrYWG8oPHkJaTuGZ
+# [pruned 2026-12-03] 8WZwQJna2Kc9212usM2GhQSknk8sec5qScsq9FU29iLV
+# [pruned 2026-12-03] 8Wr7moovybn24XBuRa99Ljmgy5NzZzG8HA6VTBdCQLbY
+# [pruned 2026-12-03] 8d1auPBwfRSSzHN5oE1d5dxqUVvs4CWEZAWKPHVfUPrf
+# [pruned 2026-12-03] 8iw78jRhhMpTMwFn3wDdVMQL7aypSi6z3eDBkhe3vqsc
+# [pruned 2026-12-03] 9BgezrVg6j86TN4Gytv1FoRyDyw8JehqLGwQ9jpNKBdP
+# [pruned 2026-12-03] 9MsGJhKFWUkdauPp6d3Kvzcmhsb2tD5FKsv77SErKzoZ
+# [pruned 2026-12-03] 9VTpKcU8sU7yjKmAzGdxff2oMYjriui1SgRXsvRmVcbP
+# [pruned 2026-12-03] AKHS1oWjdwkt5XPkRgqvTHpWqSAeig8VRzub8QCKVj6r
+# [pruned 2026-12-03] AUP3cEZQHWXYGGLQUgz7uXhzGLNbzwretZgzf2uVhaSR
+# [pruned 2026-12-03] Afj1hL8HGqkhchUWh6fmdevPmw993YQrX9oPL2i45ukM
+# [pruned 2026-12-03] AoZMDSPABYhfwdpTcPxid5Q88G6RTxyQURM1VLrmCRac
+# [pruned 2026-12-03] AoitFUatYHUBZQi7fHZMjRVrhep6TPuoxP4t28ye2vUN
+# [pruned 2026-12-03] B1vzJRKy8BZY44dXFE7ED9CcTatRhuLHJd3LnFRfpxGC
+# [pruned 2026-12-03] BSBGi2Bny4Nd4NNK3RTLFjrJ572hhUiewPSpsTnCePwg
+# [pruned 2026-12-03] BW9JBtS9TqamtxT6t1DkUdvs4Mxp6beS9XZrVRajWqqt
+# [pruned 2026-12-03] BXNxAhNHgrMXHuu1GcchsNxgDQquY85pCqW9ry9gmPro
+# [pruned 2026-12-03] BaAyxedGtC5qKRpKbhnP5d2Eh4ymCAXN5FNTq56713VG
+# [pruned 2026-12-03] Bk7WqhbkjLvdmdcauMyZ2AVJWd8u1bzFHcEg9Sb6VbG
+# [pruned 2026-12-03] BpDdCXrrYMPErF8rg1B8DTkC7ELe8Qs9bmRsQHDJgyjG
+BwWK17cbHxwWBKZkUYvzxLcNQ1YVyaFezduWbtm2de6s
+# [pruned 2026-12-03] C4DGHKBfE3KZMKaJxZxxQWyM1ALynDHcq9BJFVHAgyUV
+# [pruned 2026-12-03] C8rTY9vuRv76MnPAprhs61n132EuAUPbxNckYytgfNia
+# [pruned 2026-12-03] CnQJkNpNoTqZ2XN5nQLsDfoTnXU7nggx48yD4zPYCRqN
+# [pruned 2026-12-03] D6aQMpj2VWWikmxPyAyGFdX7xmrBrz4EfSVdJ5JimXpQ
+# [pruned 2026-12-03] Dt5vfRwh5WBJZT5qNbB5aKbSQMaMhowQbrTstVrhyc6y
+# [pruned 2026-12-03] DuwxHQGJoJ8TZ5FpB78HfgNMew5t4F4iUyYcHdXwUk4v
+# [pruned 2026-12-03] Dz5vVmADBBkhfiPC8kqNTA4zMmz9C25o4CzHMWZ1b6h4
+# [pruned 2026-12-03] E1Wgab1baa7V9mcUjotvmpoB9FuFtCYZpNfAR7H7Rf3E
+# [pruned 2026-12-03] EDVyURqSXMvQMfcgnFjXgQa8opjgb5ZsxLgHwQJeHHoR
+# [pruned 2026-12-03] EFDFywry1EKjafJQZRox3kPgSwjkA3AEjYo4UmZdZgut
+# [pruned 2026-12-03] EJQnyLEdMmAv4673xiJYnG61154nmBCc2vDPaNayXEiE
+# [pruned 2026-12-03] ER1dmKmebNpyAay58CbtJ1GFWLnZ1fWBSKhk6ndQYK8J
+# [pruned 2026-12-03] EchZjCYbWSPJu9RDNErGiLeBup7Nvv8cF6Uu5ry5Qnfj
+# [pruned 2026-12-03] Em8J3gBWapfVBGVhVipwQnLrqCvnWBnLajw6XFsFECPF
+# [pruned 2026-12-03] EnLupX17trEyXaGPg773KVncTpvzbg8AHygdX1Uu6Drn
+# [pruned 2026-12-03] FAuZXUTf1EjdGUTyEXr7Y7bDTHc9bRDKF1pZt2wNfH8t
+# [pruned 2026-12-03] FUoW6eHmQ7S4bwp8CF8VzCyBEaEh6VDVzFgwG9kFL1ag
+# [pruned 2026-12-03] GCysjeMuPfZLLQJbmNH5o1cCKe8jGwb5arLMfi99AZBf
+# [pruned 2026-12-03] GGMASpvH3yiBPNooLd5LTnt7YFRTBpQKV3aggyxKKAjy
+# [pruned 2026-12-03] GWYXPzQeUbY4Y5kcunuNBEQhB6TvFXh54HGdytRfeAuy
+# [pruned 2026-12-03] GrnWLz5kuo7eyndxfzsKd6ndokqtN6eG6EEv6URRVkBv
+# [pruned 2026-12-03] GwnjmpYKjjfks1nWrVMBhB8NuPt9ByciJyFiCbGGzgSL
+# [pruned 2026-12-03] H5GZihFn13qTPSZKDjZEy5WZPTNkjBwMfyvU81dxj2ds
+# [pruned 2026-12-03] H83RRmYY1Ksv215MAveXKMsh8D8qB6HBpwYvoaEVaZcd
+# [pruned 2026-12-03] HbWywNKMNMQ76iQvn9RE12SPyTnyKVr7gpM6nVFcGwt9
+# [pruned 2026-12-03] HhLBh4ua4xKTyVVSuRBeRWEhWjc9ABvD7Y8MxyyCNoQW
+# [pruned 2026-12-03] Hs2hTTFJ9T3pUdfR7ukDeXkmvgBtW1RrUB8XQ4P8UKsu
+# [pruned 2026-12-03] Hx44ecKZzK2UqZfVSxBp6B46jLBc2KGUwp4x9bLoR9GJ
+# [pruned 2026-12-03] Hx8VRjy32KXTGNgMCuvotktixHpr5fcktZfoEqgBdVd7
+# [pruned 2026-12-03] Hx9wQB29weJgXj6Yv1YjqXdoj1ZTTmTwoYA7BPZAypwW
+# [pruned 2026-12-03] J6YEG5cmN3jbDy2BhMmvE59h9Ar8t84A9uYa5R5icKix
+# [pruned 2026-12-03] JDcBUPQwHMXwv8ouH8kAhsbssmXZJJymMEvAGpCsBVLP
+# [pruned 2026-12-03] STorreSu8X6yPLmiEScNHSGDinqV7j84hWjmvH9SPwk
+# [pruned 2026-12-03] SmsA6Whq5iQ6n6wk4srD7HcMWwcADRh5R7mpwub2w4i
+# [pruned 2026-12-03] TwxgKbsGWMQVj6sjK2FrXrvB8XqSanH4urggbgqZgkz
+apexpDoPm9ypJ97YoUk6eNiZHZWqqq3Ktgfmv94QAov
+# [pruned 2026-12-03] ftj1wujokaA9Scdnt5eUqbq6W5Dmv2XT4Z69fDVHEiT
+# [pruned 2026-12-03] i7ueRMbW19o9QjYtjJcD6bAxgMcxJEaSbU5mFCzXwAZ
+# [pruned 2026-12-03] nya666pQkP3PzWxi7JngU3rRMHuc7zbLK8c8wxQ4qpT
+# [pruned 2026-12-03] tAgr7SMhz6cQDBGfAuonK8NtgxdwYENMTFrRTVycL6Z
+# [pruned 2026-12-03] vi7yh8ft2vnnsxGBvrBs3VP4SptZhH5oPURmdLdXdeD
+
+# pumpdata.fun followable wallets
+12PPVhB8jC9pq5bfcbf9VZcptmXuvsAFyeH8VK7L93zq
+# [pruned 2026-12-03] 2AqFJzcgSMQ9v7Vwh4yE7Vux8brcrjus1eg4K1zM2zUd
+# [pruned 2026-12-03] 2EYVKHYQKC7goT3eB3iCYPp8gKsPVj6QMyUzy1oQay6a
+# [pruned 2026-12-03] 2NoNSAa4F9Srj3M6myFtKTk9VWrYqyHBMbCwwepfYmwi
+2Xjizmu5FwVX36JyVGcWMDaNoQN1VWU25tz1TFk24nd7
+# [pruned 2026-12-03] 2oE5mVjik6tVb29vRPwuR3zxVysLLY1xT5ibibJSN86G
+# [pruned 2026-12-03] 2p2mgFLmzN82sShZeAaBGmj9zFpam4xu8g4g3wqx2ks6
+# [pruned 2026-12-03] 2pidmg2QDs8j98W4ZZrPNgTiMdzbqmRxtFLjbkX2i6ic
+# [pruned 2026-12-03] 2wHHnAmdhFaAAsayWAeqKe3snK3KkbRQkRgLwTtz7iCi
+# [pruned 2026-12-03] 3YRjC25tuP7K8Pg1PQiC2xpdmgiAi8p4pGko9mgpLuFH
+# [pruned 2026-12-03] 49LsvaMuS4mbaKRDTr7hWfaFzUR9DRXhegDhLCTDqkdg
+# [pruned 2026-12-03] 4SbDMrX8Zfj7qZtRKTBSQEavPkc7BP1kiJfT2f3dn8RL
+# [pruned 2026-12-03] 4UwK5AE6Djdf3MfwtPGE8pFYD47MhU9fiStDVmSHJVMB
+# [pruned 2026-12-03] 5d3jQcuUvsuHyZkhdp78FFqc7WogrzZpTtec1X9VNkuE
+# [pruned 2026-12-03] 6vbrTLsWy76TxDQAUKLqZrPohQuq6EVaJgfGzR82paFa
+# [pruned 2026-12-03] 777NtBUTG9tVu8Zp1YuuF3T2Hxi9cJzbbG67cHWi1aZ5
+# [pruned 2026-12-03] 7TNYdvwDzuRKvquzn24grcGwvrtpsYK58GAWdRBnm3UT
+# [pruned 2026-12-03] 7aMgK5L4qEQ8Nyv6ZzhZi2B82NSSRnwb2NGJnNagA46D
+# [pruned 2026-12-03] 9FNz4MjPUmnJqTf6yEDbL1D4SsHVh7uA8zRHhR5K138r
+# [pruned 2026-12-03] A8H8D8WegN7MgMdRAVYWU2uAcSTfZaC3c6pyLDF8CFXv
+# [pruned 2026-12-03] AURAEDwoBtWnqkzUfGQ2CVF53BFU5NoTCt5MeL4C1wPu
+# [pruned 2026-12-03] AmNMqM5VbPwtG14gLBdtrqZpQrhSzavLkQPufS8CQ7LB
+# [pruned 2026-12-03] AosepN8EQoch2n3tv3UJ8n2ENy1sFqAikHWXKK4Mcjwr
+# [pruned 2026-12-03] BRjVGhFnXZ7wKcvgHa35hJuzGi8eTmHWcouhfZQKuJZg
+# [pruned 2026-12-03] BUEyvkiKDTrVt3Uv129HK5Yjba2iQ5fFPJTRNZaEkuHf
+# [pruned 2026-12-03] BoyLcEmBmAb82tnrGsbkFPsyrh51CtgV1tPZ9zCt1Z5U
+BprdjjAzFLoS2gVJqUVR1pdJpwCacNK4kctLTiMmcdSh
+# [pruned 2026-12-03] CUHBzSPSaNS3tArEtM3maSV6pNdJhHJFYZpurPPK9P7H
+# [pruned 2026-12-03] CUurDcXm5UNhcqpV5291HiGG2fNN4WAkA1m9NRKsqUd8
+# [pruned 2026-12-03] CvigqGTgZ837hMSG6vSgE2NnBQEeEXdKQ2p5p4tn4Y8Z
+# [pruned 2026-12-03] DAEdBmTPEKM6xkwfzC3d411QUe6coKpkND6UURa4CvHC
+# [pruned 2026-12-03] DfMxre4cKmvogbLrPigxmibVTTQDuzjdXojWzjCXXhzj
+# [pruned 2026-12-03] Di75xbVUg3u1qcmZci3NcZ8rjFMj7tsnYEoFdEMjS4ow
+# [pruned 2026-12-03] DsqRyTUh1R37asYcVf1KdX4CNnz5DKEFmnXvgT4NfTPE
+# [pruned 2026-12-03] EFmDSnRbFCHkUz3z9vVMahma725xe8zXoT1ru7ymwAgz
+# [pruned 2026-12-03] EqEdxrpkb2X85xzhMgbMSQeomzTo4La9N1KvJfvCRafk
+# [pruned 2026-12-03] G9VPG4XvHheUUbzPexNzx9Yyx97ii53WYb89PvdM2qQk
+# [pruned 2026-12-03] GM7Hrz2bDq33ezMtL6KGidSWZXMWgZ6qBuugkb5H8NvN
+# [pruned 2026-12-03] GeBJSHK4WsGrz2HRvTbqvWGx4JRMpHfJG2ikzrYBDuwR
+# [pruned 2026-12-03] GunE1qjtnATwbLJ7bBBddB39ZdpiMtDULrEXavyHDYfL
+# [pruned 2026-12-03] H3A2ypaux3aqbLiXSYAJH8BrQtzEijYvAdxgrAab8wBh
+HPg7D2urG2B4z2BwKkS8z5HEwRRDKbtmYnAE31oCWzjL
+# [pruned 2026-12-03] HmUt3Jn46j7c7ANdURmEyjSRj8i3Em6MhjQUi37PZ219
+# [pruned 2026-12-03] LuitxHPxN8UU78q5Fp6VjotgtYKAGJNviS2gb2TSt5T
+# [pruned 2026-12-03] LuitxRGMJErT1N5JDArXVuxtsomBUsLZHf9Yf1TVBBn
+MobS6L5HhVJtxpeafDgREsweWFh53xFoUeP9pgbaDSf
+# [pruned 2026-12-03] S2XVoysKgsZ8ZPaUApxMCdYMjW2SFt8MjLCPwghb5VT
+# [pruned 2026-12-03] cATq48AALCiD2hECKZDgKHp3VoSHbXc4aDxSzgQLbc3
+# [pruned 2026-12-03] fNrJmJ1aQMx1vgnGwJcLWkUCBrDy7GF7ZpVqiXuRFrJ
+# [pruned 2026-12-03] i5t7PczfEQWvsnpMa5bSiSQLFGz8u6CRmcmPWtQ4RRN
+
+# ===== AUTO-UPDATED by bot @ 2026-12-03T19:50:31 =====
+# 56 new proven wallets (API/history/learned); curated entries above preserved.
+# [pruned 2026-12-03] 2wfmfKmSGjfCPUgsELfcxKTSGvJqa11Wat9usDuYAuSW
+# [pruned 2026-12-03] 3AiJimn3QrP8aduSyt1jj6LZVhxipk2qNKvpLeEYzVWN
+# [pruned 2026-12-03] 3EGagNDyXFCJaK2NxNuHJjXercCGqZJVuTdr4RU5GyST
+# [pruned 2026-12-03] 3PoaxCpQDQeMen9CsG4u3aniUrmLCeXMtFVz5N9DXV1X
+# [pruned 2026-12-03] 3XPKK1GrLZAyR1R9VDCoRqQ2m7L4jbwrS5ZJNCoUsBrF
+# [pruned 2026-12-03] 3mMtwdP2Whro7tLVdEapQFTQvYJzAHtkFvRP7dehsPnn
+# [pruned 2026-12-03] 48qfi4x1ZaMVNhSj4XCRM8HFQymHpEH2CU8DaxmH2ydf
+# [pruned 2026-12-03] 4kmdaf7dpgPR1qegScCbKKBkjdo3XqusB213MhVbqdk7
+# [pruned 2026-12-03] 596JhGrhtFFei8e9e15Ln9j3Sfz9yLR1xkhfm16PWH29
+# [pruned 2026-12-03] 5GdhWwxC4kVnPCcDPJckFm6RV8z8RyWK4Lt2GWJsrZAh
+# [pruned 2026-12-03] 5MxvjuvLwqqLyegnnDJyXDjb4iirUr7ZJkFMCt5cb4TD
+# [pruned 2026-12-03] 5ZMCQ79UkZJRjSaiWSc6wFWRAsZPXxroWphBMEvdd7ki
+6nU2L7MQVUWjtdKHVpuZA9aind73nd3rXC4YFo8KQCy4
+# [pruned 2026-12-03] 7BjZdCcUpBRzEjkrLramz5v9gZ46eWjjsvfDmMd7n7ku
+# [pruned 2026-12-03] 7HXLZBRkMMJQEVUpNYmghAFwDeFAnZGeCzfBuGeYXtoB
+# [pruned 2026-12-03] 7NDrYnFbsjYoKysQYmUjzPWARNvrmx8H1ii3kBBdrSYR
+# [pruned 2026-12-03] 7kdq5BY3KBsN4WSyTZ3GZevpsYrsGYX5dhWZgaNaPYo6
+# [pruned 2026-12-03] 7mTkFp4fzrUc6xgXPyPVJLBE4Nep2oB4QxKyzF92G6rY
+# [pruned 2026-12-03] 8iumgJGUTpZYXSXpP5FDRZ2WyYseAX1H26DeKACMS6C2
+# [pruned 2026-12-03] 8kcYgz465rTtB8WRC9eNQhYsMQFpLAm4N17ZB3Tdcck8
+# [pruned 2026-12-03] 8xt9RD6p1yxMiyEEhGabMzzy3ypRSNwKVsuiLC4r2Bdc
+# [pruned 2026-12-03] 9NjaKW1jcmaRCPt2LdmkSFMQmVncgonyDqgba2XeiEFw
+# [pruned 2026-12-03] 9wU2T4Lc8uYYJjAia9KAJkNx5xBz7iSCyGufKWBuJT2o
+# [pruned 2026-12-03] 9xiU7MvGA2eBH35Dq7HqMRqi3az4VpBSmZn3pZbiqnsb
+# [pruned 2026-12-03] AMX5CA55FRQt5x7b8eF2tv72exFpawMCSMVmfxy4B4tr
+# [pruned 2026-12-03] AhK231xJdLEnCZmoSCJ7ATfA8dCpGMqZmzncAkbgyRai
+# [pruned 2026-12-03] AqpzU123S7MSsee1cB6jrYY66v9cDtgriUeAeoTkZiuS
+# [pruned 2026-12-03] As5VLU1UAHVAN6RXjVLQmHNh8h4ChaafXiinR5HvtfBK
+# [pruned 2026-12-03] B6rhSwND8iuzQXQpo5kAgmd9eyf3CGFaSEWmx4eBo8re
+# [pruned 2026-12-03] BCE2FDphmq4mbXULPqM8LoWin1UqhJiUCsm9VqtWz5dM
+# [pruned 2026-12-03] BHCLVM439dDsCgD3yvLY5qcHe7DTe2iMjRLAneEtxEMd
+# [pruned 2026-12-03] BuXdsRgpuR2H2gPsCA5PEVdKEE8f2gjuiDmUmU4KoM9a
+# [pruned 2026-12-03] CJhVTB8sbguHxxQn3jcyhXCXGDXs3PZDUkxfPrsUsNUR
+# [pruned 2026-12-03] CgTW5d6FAK5mHpdaWguTLzFWi3KWx3LpDxAT7rgfMSmX
+# [pruned 2026-12-03] EEziRQW9E6RfwE2NQc6C1M2MurZRQLkFSK8jSy5BzwUv
+# [pruned 2026-12-03] EUiwrgJYSXqB46amFtEwJRV9pcByNViKnABn3k94vcf
+# [pruned 2026-12-03] EZbw9MrMwGKE3PCYDos7Y7cQsaqoRAby9i18MjGjzxMk
+# [pruned 2026-12-03] EtEv3cJ93kfVF9xJ2ftkVNd2mxedb6uSHpcJd9jtUDya
+# [pruned 2026-12-03] F4GwtTJ5tfBYZMSsE8zZHNSwRfWQee9jEET6chrQvsGX
+# [pruned 2026-12-03] F4KXjVi5jjktDqEtjVa7cDNHAa5khVnSsPJmg1os2FUB
+# [pruned 2026-12-03] FBgwkuoBKMJfvcnY39xenX8zk7rqHfPkbrv9MZ6GBrwe
+# [pruned 2026-12-03] FDaJXGuGe8WBjKF6AaX7RwmKT5aNq1e1AdQys63ECokG
+# [pruned 2026-12-03] FKAbho9kTKqgqX2ZbVY95mnDWLRLwCTKWP8PyefADVv
+# [pruned 2026-12-03] GL5zUKn6GJgPqSjyb5zDpgw68T92VEhVygUpPBRAzmjE
+# [pruned 2026-12-03] GLeBhU2TxV9PwUrhC7gXr1g4bCQT9KpVT3qvxssqmLX1
+# [pruned 2026-12-03] GTsBEwxgYF45GhLovbAerhHcxUCL2bTLGtXmEBpB2Rhm
+# [pruned 2026-12-03] GqW8p93iRqNbTjV7zi83XFgRmDRJxJB7cP4ZspxBBS1u
+# [pruned 2026-12-03] HFSJaD3zzDXGq9No8nKq3pLCEQfTw21kDdoN79y9apjK
+# [pruned 2026-12-03] HUVX2d1osfUzuBPXrnLpAdRQTNguCaUviU8A5h55JD4j
+# [pruned 2026-12-03] Hd1XkX34D2Emuy6ef248bkG7w9KmtHQRp39EPYwgpmGb
+# [pruned 2026-12-03] HgFN8JYfzkigZtvpLqJuvBrFiC4uzZ9pYhrxvXcu8bDG
+# [pruned 2026-12-03] HkXEQWdncG9mRHroM221aan1rZhxs7adZbkgMZNvRJxN
+# [pruned 2026-12-03] KKKK7FoYv1PWnaJNJCP25GaGasVTGe2yGAkNnUFCeFc
+# [pruned 2026-12-03] NkqKYFFhYE7LuWBeUHNEATsBHk3vc7Qgs19PqZT7EDu
+# [pruned 2026-12-03] dL5ZEPBbXFcCisJaR2KayVZ8EqkQUK1Tbv1F71qJFfm
+# [pruned 2026-12-03] vDhqZBdYDYRXYRzr8jUx5YA3w7gM1yjwSLtgQxABvQ8

@@ -474,7 +474,10 @@ class PlatformAwareBuyer(Trader):
         return self.quote_amounts.get(quote_mint)
 
     async def execute(
-        self, token_info: TokenInfo, buy_amount_override: float | None = None
+        self,
+        token_info: TokenInfo,
+        buy_amount_override: float | None = None,
+        edge_bps: int | None = None,
     ) -> TradeResult:
         """Execute buy operation using platform-specific implementations.
 
@@ -483,6 +486,9 @@ class PlatformAwareBuyer(Trader):
         it may have landed (a send that failed ambiguously, say on a read
         timeout, included). A pre-send skip (quote gate, unreadable curve) has
         none.
+
+        Args:
+            edge_bps: Expected edge in basis points for priority fee optimization.
         """
         # Set once the buy is sent: from then on a failure is not "nothing
         # happened".
@@ -686,7 +692,7 @@ class PlatformAwareBuyer(Trader):
                 skip_preflight=True,
                 max_retries=self.max_retries,
                 priority_fee=await self.priority_fee_manager.calculate_priority_fee(
-                    priority_accounts
+                    priority_accounts, edge_bps=edge_bps
                 ),
                 compute_unit_limit=venue.get_buy_compute_unit_limit(
                     self._get_cu_override("buy", token_info.platform)
@@ -1109,6 +1115,7 @@ class PlatformAwareSeller(Trader):
         token_amount: float,
         token_price: float,
         token_amount_raw: int | None = None,
+        edge_bps: int | None = None,
     ) -> TradeResult:
         """Execute sell operation using platform-specific implementations.
 
@@ -1124,6 +1131,7 @@ class PlatformAwareSeller(Trader):
             token_amount_raw: `token_amount` in raw units, exact. Pass it when the
                 buy read it: rebuilt from the float, the amount can come out a raw
                 unit short and leave dust in the token account.
+            edge_bps: Expected edge in basis points for priority fee optimization.
 
         Returns:
             TradeResult with operation outcome
@@ -1287,7 +1295,7 @@ class PlatformAwareSeller(Trader):
                 token_info, self.wallet.pubkey
             )
             priority_fee = await self.priority_fee_manager.calculate_priority_fee(
-                priority_accounts
+                priority_accounts, edge_bps=edge_bps
             )
             compute_unit_limit = venue.get_sell_compute_unit_limit(
                 self._get_cu_override("sell", token_info.platform)

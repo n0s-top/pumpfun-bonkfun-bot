@@ -59,6 +59,41 @@ CONFIG_VALIDATION_RULES = [
         "smart_money.cooldown_seconds must be a non-negative number of seconds",
     ),
     (
+        "smart_money.max_price_impact_pct",
+        (int, float),
+        0,
+        1,
+        "smart_money.max_price_impact_pct must be a fraction between 0 and 1",
+    ),
+    (
+        "smart_money.min_size_sol",
+        (int, float),
+        0,
+        float("inf"),
+        "smart_money.min_size_sol must be a non-negative number of SOL",
+    ),
+    (
+        "trade.max_daily_loss_sol",
+        (int, float),
+        0,
+        float("inf"),
+        "trade.max_daily_loss_sol must be a non-negative number of SOL",
+    ),
+    (
+        "trade.max_drawdown_sol",
+        (int, float),
+        0,
+        float("inf"),
+        "trade.max_drawdown_sol must be a non-negative number of SOL",
+    ),
+    (
+        "trade.position_size_equity_pct",
+        (int, float),
+        0,
+        1,
+        "trade.position_size_equity_pct must be a fraction between 0 and 1",
+    ),
+    (
         "trade.max_exit_sell_attempts",
         int,
         1,
@@ -212,6 +247,10 @@ SWITCHES = frozenset(
         "trade.extreme_fast_mode",
         "trade.trust_create_event",
         "smart_money.auto_discover",
+        "smart_money.exit_on_source_sell",
+        "smart_money.wallet_score_multiplier",
+        "smart_money.auto_update_file",
+        "smart_money.rugcheck",
         "priority_fees.enable_dynamic",
         "priority_fees.enable_fixed",
         "filters.marry_mode",
@@ -298,8 +337,16 @@ def validate_config(config: dict) -> None:
         try:
             value = get_nested_value(config, path)
 
-            if value is None and path == "trade.max_open_positions":
-                continue  # null = no limit; the balance cap is the constraint
+            if value is None and path in {
+                "trade.max_open_positions",
+                "trade.max_daily_loss_sol",
+                "trade.max_drawdown_sol",
+                "trade.position_size_equity_pct",
+                "trade.min_wallet_balance",
+                "trade.max_balance_usage_pct",
+                "smart_money.max_price_impact_pct",
+            }:
+                continue  # null turns the cap off
 
             if (
                 path == "smart_money.max_entry_runup_pct" and isinstance(value, bool)

@@ -42,13 +42,15 @@ class PriorityFeeManager:
         self.fixed_fee_plugin = FixedPriorityFee(fixed_fee)
 
     async def calculate_priority_fee(
-        self, accounts: list[Pubkey] | None = None
+        self, accounts: list[Pubkey] | None = None, edge_bps: int | None = None
     ) -> int | None:
         """Calculate the priority fee based on the configuration.
 
         Args:
             accounts: List of accounts to consider for dynamic fee calculation.
                      If None, the fee is calculated without specific account constraints.
+            edge_bps: Expected edge in basis points (1 bp = 0.01%). Higher edge
+                     allows paying more for faster confirmation.
 
         Returns:
             Optional[int]: Calculated priority fee in microlamports, or None if no fee should be applied.
@@ -59,6 +61,13 @@ class PriorityFeeManager:
 
         # Apply extra fee (percentage increase)
         final_fee = int(base_fee * (1 + self.extra_fee))
+
+        # Adjust for edge: higher edge -> higher fee for faster confirmation
+        if edge_bps is not None and edge_bps > 0:
+            # Scale fee by edge: at 100bps (1%) edge, pay 1.5x; at 1000bps (10%), pay 3x
+            # Cap at 5x to avoid overspending
+            edge_multiplier = min(1.0 + (edge_bps / 500.0), 5.0)
+            final_fee = int(final_fee * edge_multiplier)
 
         # Enforce hard cap
         if final_fee > self.hard_cap:

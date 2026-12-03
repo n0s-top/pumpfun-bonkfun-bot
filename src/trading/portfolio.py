@@ -9,9 +9,15 @@ realized PnL on each close and a NAV snapshot whenever it reads the wallet.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime
 from math import sqrt
-from typing import Iterable
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from datetime import datetime
+
+
+# Minimum number of NAV samples for statistical calculations.
+MIN_NAV_SAMPLES = 2
 
 
 @dataclass
@@ -45,11 +51,25 @@ class Portfolio:
     peak_nav: float = 0.0
     max_drawdown_sol: float = 0.0
 
-    def buy(self, mint: str, symbol: str, venue: str, price: float, qty: float,
-            time: datetime, strategy: str = "default") -> TaxLot:
+    def buy(
+        self,
+        mint: str,
+        symbol: str,
+        venue: str,
+        price: float,
+        qty: float,
+        time: datetime,
+        strategy: str = "default",
+    ) -> TaxLot:
         """Record a buy as a new tax lot."""
-        lot = TaxLot(mint=mint, symbol=symbol, venue=venue, entry_price=price,
-                    quantity=qty, entry_time=time)
+        lot = TaxLot(
+            mint=mint,
+            symbol=symbol,
+            venue=venue,
+            entry_price=price,
+            quantity=qty,
+            entry_time=time,
+        )
         self.open_lots.setdefault(mint, []).append(lot)
         # store strategy on lot via a parallel dict is awkward; keep a side map
         self._lot_strategy[id(lot)] = strategy
@@ -58,7 +78,7 @@ class Portfolio:
     # strategy side-map
     _lot_strategy: dict[int, str] = field(default_factory=dict, repr=False)
 
-    def sell(self, mint: str, price: float, qty: float, time: datetime) -> float:
+    def sell(self, mint: str, price: float, qty: float, _time: datetime) -> float:
         """Close FIFO lots; return realized SOL PnL (positive = profit)."""
         lots = self.open_lots.get(mint, [])
         remaining = qty
@@ -104,14 +124,12 @@ class Portfolio:
     def record_nav(self, time: datetime, nav_value: float) -> None:
         """Append a NAV snapshot and update high-water mark / max drawdown."""
         self.nav_history.append((time, nav_value))
-        if nav_value > self.peak_nav:
-            self.peak_nav = nav_value
+        self.peak_nav = max(self.peak_nav, nav_value)
         dd = self.peak_nav - nav_value
-        if dd > self.max_drawdown_sol:
-            self.max_drawdown_sol = dd
+        self.max_drawdown_sol = max(self.max_drawdown_sol, dd)
 
     def realized_total(self) -> float:
-        return sum(l.realized_sol for l in self.closed_lots)
+        return sum(lot.realized_sol for lot in self.closed_lots)
 
     def open_value(self, prices: dict[str, float]) -> float:
         total = 0.0
@@ -123,15 +141,17 @@ class Portfolio:
 
     def _returns(self) -> list[float]:
         vals = [v for _, v in self.nav_history]
-        if len(vals) < 2:
+        if len(vals) < MIN_NAV_SAMPLES:
             return []
-        return [(vals[i] - vals[i - 1]) / vals[i - 1] if vals[i - 1] else 0.0
-                for i in range(1, len(vals))]
+        return [
+            (vals[i] - vals[i - 1]) / vals[i - 1] if vals[i - 1] else 0.0
+            for i in range(1, len(vals))
+        ]
 
     def sharpe(self, risk_free: float = 0.0) -> float:
         """Annualized-ish Sharpe (mean/std of returns); 0 if insufficient data."""
         rets = self._returns()
-        if len(rets) < 2:
+        if len(rets) < MIN_NAV_SAMPLES:
             return 0.0
         mean = sum(rets) / len(rets)
         var = sum((r - mean) ** 2 for r in rets) / (len(rets) - 1)
@@ -143,7 +163,7 @@ class Portfolio:
     def sortino(self, risk_free: float = 0.0) -> float:
         """Sortino: only downside deviation in denominator."""
         rets = self._returns()
-        if len(rets) < 2:
+        if len(rets) < MIN_NAV_SAMPLES:
             return 0.0
         mean = sum(rets) / len(rets)
         downside = [r for r in rets if r < risk_free]

@@ -148,6 +148,18 @@ def _partial_sell(
     pos.exit_tip_total += tip_sol
 
 
+def load_wallets(path: Path) -> set[str]:
+    """Read a wallet list: one base58 address per line, '#' comments ignored."""
+    wallets: set[str] = set()
+    with path.open("r", encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if not line or line.startswith("#"):
+                continue
+            wallets.add(line)
+    return wallets
+
+
 def backtest(
     path: Path,
     tp: float,
@@ -161,6 +173,7 @@ def backtest(
     slippage: float = 0.0,
     tip_sol: float = 0.0,
     impact_per_sol: float = 0.0,
+    wallets: set[str] | None = None,
 ) -> Result:
     positions: dict[str, Position] = {}
     closed: set[str] = set()
@@ -267,6 +280,9 @@ def backtest(
             continue
 
         if tx_type != "buy":
+            continue
+        # SMW: only copy a buy made by a listed smart-money wallet.
+        if wallets is not None and ev.get("user") not in wallets:
             continue
         impact = impact_per_sol * size_sol
         fill = price * (1 + slippage + impact)
@@ -399,7 +415,14 @@ def main() -> int:
         default=0.0,
         help="Price impact fraction per SOL of size (e.g. 0.5 = 50%% per SOL)",
     )
+    ap.add_argument(
+        "--wallets-file",
+        type=str,
+        default=None,
+        help="Only copy buys from wallets listed in this file (SMW strategy)",
+    )
     args = ap.parse_args()
+    wallets = load_wallets(Path(args.wallets_file)) if args.wallets_file else None
     res = backtest(
         Path(args.path),
         args.tp,
@@ -413,6 +436,7 @@ def main() -> int:
         args.slippage,
         args.tip,
         args.impact,
+        wallets,
     )
     _print_result("all", res)
     _print_result("without best trade", _without_best(res))

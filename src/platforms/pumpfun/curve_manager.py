@@ -117,7 +117,9 @@ class PumpFunCurveManager(CurveManager):
             return curve_state_data
 
         except Exception as e:
-            logger.exception("Failed to get curve state")
+            # The caller logs a concise warning; a full traceback here is noise,
+            # above all for the 429s a rate-limited node returns under load.
+            logger.debug(f"Failed to get curve state for {pool_address}: {e}")
             raise ValueError(f"Invalid bonding curve state: {e!s}")
 
     async def get_pool_state_and_token_program(

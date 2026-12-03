@@ -47,6 +47,7 @@ check("judge loss reserve threshold", judge(entries)["LOSS"], False)
 wins, losses, net, pnls = copy_backtest(
     entries,
     {"wallet-a", "wallet-b"},
+    {"wallet-a": 100.0, "wallet-b": 100.0},
     size_sol=0.05,
     fee=0.0,
     tip_sol=0.0,
@@ -55,6 +56,7 @@ wins, losses, net, pnls = copy_backtest(
     tp=1.0,
     sl=0.5,
     hold_seconds=120.0,
+    max_open_positions=2,
 )
 
 check("smart-money TP trade wins", wins, 1)
@@ -80,6 +82,7 @@ timed_entries = [
 _, _, timed_net, _ = copy_backtest(
     timed_entries,
     {"wallet-a"},
+    {"wallet-a": 100.0},
     size_sol=0.05,
     fee=0.0,
     tip_sol=0.0,
@@ -98,6 +101,7 @@ pre_entry_net = copy_backtest(
         Entry("PRE", "wallet-a", 1.1, is_buy=False, index=3, timestamp=101.0),
     ],
     {"wallet-a"},
+    {"wallet-a": 100.0},
     size_sol=0.05,
     fee=0.0,
     tip_sol=0.0,
@@ -116,6 +120,7 @@ non_first_buyer_net = copy_backtest(
         Entry("NOT-FIRST", "other-wallet", 2.0, is_buy=False, index=3),
     ],
     {"wallet-a"},
+    {"wallet-a": 100.0},
     size_sol=0.05,
     fee=0.0,
     tip_sol=0.0,
@@ -135,6 +140,7 @@ late_signal = [
 late_filtered = copy_backtest(
     late_signal,
     {"wallet-a"},
+    {"wallet-a": 100.0},
     size_sol=0.05,
     fee=0.0,
     tip_sol=0.0,

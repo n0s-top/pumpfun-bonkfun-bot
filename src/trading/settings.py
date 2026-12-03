@@ -75,6 +75,28 @@ class TraderSettings:
     # Append newly proven wallets (API/history/learned) to smart_money_wallets_file
     # at runtime, preserving curated comment lines. False keeps the file static.
     smart_money_auto_update_file: bool = True
+    # Largest modeled constant-product price impact one copy buy may take;
+    # None disables the cap. 0.05 = 5%.
+    smart_money_max_price_impact_pct: float | None = 0.05
+    # Leave a copied position when the wallet it copied sells.
+    smart_money_exit_on_source_sell: bool = True
+    # Refuse a copy smaller than this after the balance and impact caps (SOL).
+    smart_money_min_size_sol: float = 0.005
+    # Kelly sizing: use fractional Kelly based on wallet score/history
+    smart_money_kelly_sizing: bool = False
+    smart_money_kelly_fraction: float = 0.25
+    smart_money_kelly_max_position_pct: float = 0.10
+    # Cluster limits
+    smart_money_max_per_creator_pct: float = 0.15
+    smart_money_max_per_wallet_cluster_pct: float = 0.20
+    smart_money_max_per_metadata_cluster_pct: float = 0.10
+    # RugCheck pre-buy gate: refuse coins the RugCheck summary scores too risky.
+    # Off by default; the check adds one HTTP read between detection and buy.
+    smart_money_rugcheck: bool = False
+    # Max normalised (0-100) risk score; a coin above this is skipped.
+    smart_money_rugcheck_max_score: float = 40.0
+    # Seconds the RugCheck read may take before the coin is skipped (required).
+    smart_money_rugcheck_timeout: float = 1.5
 
     listener_type: str = "logs"
     geyser_endpoint: str | None = field(default=None, repr=False)
@@ -167,3 +189,6 @@ class TraderSettings:
     # Where open positions are kept across restarts; None keeps them in memory
     # only. bot_runner sets `positions/<bot name>.json`.
     positions_file: str | None = None
+
+    # Data warehouse for ML features; None disables. Path is directory root.
+    warehouse_path: str | None = "data/warehouse"
