@@ -54,6 +54,11 @@ BALANCE_RE = re.compile(r"Wallet balance: ([\d.]+) SOL")
 SOURCES_RE = re.compile(
     r"Smart-money wallet sources: API=(\d+), file=(\d+), history=(\d+), active=(\d+)"
 )
+# universal (sniper) log lines
+U_NEW_RE = re.compile(r"New token detected: (.+?) \((\w+)\) on \w+: mint (\w+)")
+U_BUY_RE = re.compile(r"Successfully bought (.+?) on \w+")
+U_POS_RE = re.compile(r"Created position: Position\((.+?):")
+U_TPSL_RE = re.compile(r"(Take profit target|Stop loss target): ([\d.eE+-]+) SOL")
 
 KIND_STYLE = {
     "new": ("cyan", "·"),
@@ -81,6 +86,21 @@ def _fmt_sol(value: float) -> str:
     return f"{value:+.4f}"
 
 
+def _sparkline(values: list[float], width: int = 24) -> Text:
+    """Render a cumulative-PnL series as a block sparkline, colored by sign."""
+    blocks = "▁▂▃▄▅▆▇█"
+    if len(values) < 2:  # noqa: PLR2004
+        return Text("no equity yet", style="dim italic")
+    series = values[-width:]
+    lo, hi = min(series), max(series)
+    span = (hi - lo) or 1.0
+    line = Text(no_wrap=True, overflow="ellipsis")
+    for value in series:
+        idx = int((value - lo) / span * (len(blocks) - 1))
+        line.append(blocks[idx] + " ", style="green" if value >= 0 else "red")
+    return line
+
+
 class Dashboard:
     """Tail the newest bot log and render one frame at a time."""
 
@@ -100,10 +120,43 @@ class Dashboard:
         self.run_losses = 0
         self.trades: list[dict] = []
         self.total_pnl = 0.0
+        self.closed = 0
+        self.wins = 0
+        self.losses = 0
+        self.win_rate = 0.0
+        self.profit_factor = 0.0
+        self.best_pnl = 0.0
+        self.worst_pnl = 0.0
+        self.avg_pnl = 0.0
+        self.equity: list[float] = []
         self.positions: list[dict] = []
         self.trades_mtime = 0.0
         self.positions_mtime = 0.0
         self.last_line_at = 0.0
+        self.config = self._load_config()
+
+    @staticmethod
+    def _load_config() -> dict:
+        """Active exit params, read from the bot YAML (best-effort)."""
+        path = REPO_ROOT / "bots" / f"{BOT_NAME}.yaml"
+        try:
+            import yaml  # noqa: PLC0415
+
+            data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        except (OSError, ValueError, ImportError):
+            return {}
+        trade = data.get("trade", {})
+        sm = data.get("smart_money", {})
+        return {
+            "tp": trade.get("take_profit_percentage"),
+            "sl": trade.get("stop_loss_percentage"),
+            "hold": trade.get("max_hold_time"),
+            "trail": trade.get("trailing_stop_percentage"),
+            "open": trade.get("max_open_positions"),
+            "liq": sm.get("min_liquidity_sol"),
+            "score": sm.get("min_score"),
+            "rug": sm.get("rugcheck_max_score"),
+        }
 
     # ---------------------------------------------------------------- input
 
@@ -162,6 +215,26 @@ class Dashboard:
         if level == "ERROR":
             self.counters["errors"] += 1
             self._add("error", message[:110], stamp)
+            return
+
+        if (found := U_NEW_RE.search(message)) is not None:
+            symbol, _short, mint = found.groups()
+            self.symbols[mint] = symbol
+            self.counters["new"] += 1
+            self._add("new", f"{symbol}  {mint[:8]}", stamp)
+            return
+
+        if (found := U_BUY_RE.search(message)) is not None:
+            self.counters["copies"] += 1
+            self._add("buy", f"{found.group(1)}  bought", stamp)
+            return
+
+        if (found := U_POS_RE.search(message)) is not None:
+            self._add("buy", f"{found.group(1)}  position open", stamp)
+            return
+
+        if (found := U_TPSL_RE.search(message)) is not None:
+            self._add("info", f"{found.group(1)}: {found.group(2)} SOL", stamp)
             return
 
         if (found := NEW_TOKEN_RE.search(message)) is not None:
@@ -258,6 +331,26 @@ class Dashboard:
                 rows.append(row)
         self.trades = rows[-8:]
         self.total_pnl = sum(float(row["pnl"]) for row in rows)
+        pnls = [float(row["pnl"]) for row in rows]
+        self.closed = len(pnls)
+        self.wins = sum(1 for p in pnls if p > 0)
+        self.losses = self.closed - self.wins
+        self.win_rate = (self.wins / self.closed * 100) if self.closed else 0.0
+        gross_win = sum(p for p in pnls if p > 0)
+        gross_loss = abs(sum(p for p in pnls if p < 0))
+        self.profit_factor = (
+            (gross_win / gross_loss)
+            if gross_loss
+            else (float("inf") if gross_win else 0.0)
+        )
+        self.best_pnl = max(pnls) if pnls else 0.0
+        self.worst_pnl = min(pnls) if pnls else 0.0
+        self.avg_pnl = (self.total_pnl / self.closed) if self.closed else 0.0
+        running = 0.0
+        self.equity = []
+        for p in pnls[-40:]:
+            running += p
+            self.equity.append(running)
 
     def poll_positions(self) -> None:
         if not POSITIONS_FILE.exists():
@@ -299,7 +392,7 @@ class Dashboard:
         )
         title = Text.assemble(
             ("PUMP.FUN  ", "bold white"),
-            ("SMART MONEY COPY", "bold cyan"),
+            ("SNIPER", "bold cyan"),
             ("     ", ""),
             status,
             (f"   run {uptime}", "dim"),
@@ -309,6 +402,7 @@ class Dashboard:
             stats.add_column(justify="center")
         balance = f"{self.balance:.4f} SOL" if self.balance is not None else "--"
         pnl_style = "bold green" if self.run_pnl >= 0 else "bold red"
+        total_style = "bold green" if self.total_pnl >= 0 else "bold red"
         stats.add_row(
             Text.assemble(("BALANCE ", "dim"), (balance, "bold white")),
             Text.assemble(("OPEN ", "dim"), (str(len(self.positions)), "bold white")),
@@ -316,13 +410,12 @@ class Dashboard:
                 ("RUN PnL ", "dim"), (_fmt_sol(self.run_pnl) + " SOL", pnl_style)
             ),
             Text.assemble(
-                ("WINS ", "dim"),
-                (str(self.run_wins), "bold green"),
-                ("  LOSSES ", "dim"),
-                (str(self.run_losses), "bold red"),
+                ("TOTAL ", "dim"), (_fmt_sol(self.total_pnl) + " SOL", total_style)
             ),
             Text.assemble(
-                ("COPIES ", "dim"), (str(self.counters["copies"]), "bold cyan")
+                ("WINRATE ", "dim"),
+                (f"{self.win_rate:.0f}%", "bold white"),
+                (f"  {self.wins}W/{self.losses}L", "dim"),
             ),
         )
         return Panel(
@@ -399,6 +492,8 @@ class Dashboard:
             table.add_column(ratio=1, no_wrap=True, overflow="ellipsis")
             table.add_column(justify="right", width=9)
             table.add_column(justify="right", width=9)
+            table.add_column(justify="right", width=7)
+            now = datetime.now()
             for position in self.positions[:4]:
                 symbol = (
                     str(position.get("symbol") or "")
@@ -406,10 +501,42 @@ class Dashboard:
                 )
                 entry = float(position.get("buy", {}).get("price") or 0.0)
                 amount = float(position.get("buy", {}).get("amount") or 0.0)
-                table.add_row(symbol[:16], f"{entry:.2e}", f"{amount:.0f}")
+                hold = "--"
+                stamp = position.get("entry_time")
+                if isinstance(stamp, str) and stamp:
+                    try:
+                        held = (now - datetime.fromisoformat(stamp)).total_seconds()
+                        hold = _fmt_duration(held)[:5]
+                    except ValueError:
+                        hold = "--"
+                table.add_row(symbol[:16], f"{entry:.2e}", f"{amount:.0f}", hold)
             body = table
         title = f"[bold yellow]OPEN POSITIONS[/] [dim]{len(self.positions)}[/]"
         return Panel(body, title=title, border_style="yellow", padding=(0, 1))
+
+    def _session_panel(self) -> Panel:
+        pf = self.profit_factor
+        pf_s = "inf" if pf == float("inf") else f"{pf:.2f}"
+        grid = Table.grid(expand=True, padding=(0, 1))
+        grid.add_column(justify="right", width=9)
+        grid.add_column(justify="right", width=9)
+        grid.add_column(justify="right", width=9)
+        grid.add_row(
+            Text.assemble(("CLOSED ", "dim"), (str(self.closed), "bold white")),
+            Text.assemble(("WIN% ", "dim"), (f"{self.win_rate:.0f}", "bold white")),
+            Text.assemble(("PF ", "dim"), (pf_s, "bold white")),
+        )
+        grid.add_row(
+            Text.assemble(("BEST ", "dim"), (_fmt_sol(self.best_pnl), "green")),
+            Text.assemble(("WORST ", "dim"), (_fmt_sol(self.worst_pnl), "red")),
+            Text.assemble(("AVG ", "dim"), (_fmt_sol(self.avg_pnl), "white")),
+        )
+        body: object = Group(grid, _sparkline(self.equity))
+        title = (
+            f"[bold green]SESSION[/] [dim]total[/] "
+            f"[{'green' if self.total_pnl >= 0 else 'red'}]{_fmt_sol(self.total_pnl)} SOL[/]"
+        )
+        return Panel(body, title=title, border_style="green", padding=(0, 1))
 
     def _footer(self) -> Panel:
         api, file_wallets, history, active = self.sources
@@ -433,6 +560,27 @@ class Dashboard:
             ("   VIEWER ", "dim"),
             (_fmt_duration(time.time() - self.viewer_started), "dim"),
         )
+        cfg = self.config
+        if cfg:
+            op = cfg.get("open")
+            op_s = "∞" if op in (None, 0) else str(op)
+            config = Text.assemble(
+                ("CONFIG ", "dim"),
+                (
+                    f"TP {cfg.get('tp')}  SL {cfg.get('sl')}  hold {cfg.get('hold')}s"
+                    f"  trail {cfg.get('trail')}  max_open {op_s}"
+                    f"  liq {cfg.get('liq')}  score {cfg.get('score')}"
+                    f"  rug {cfg.get('rug')}",
+                    "dim",
+                ),
+            )
+            return Panel(
+                Group(
+                    Align.center(wallets), Align.center(counters), Align.center(config)
+                ),
+                border_style="bright_black",
+                padding=(0, 1),
+            )
         return Panel(
             Group(Align.center(wallets), Align.center(counters)),
             border_style="bright_black",
@@ -444,12 +592,13 @@ class Dashboard:
         layout.split_column(
             Layout(self._header(), name="header", size=4),
             Layout(name="body", ratio=1),
-            Layout(self._footer(), name="footer", size=4),
+            Layout(self._footer(), name="footer", size=6),
         )
         narrow = width is not None and width < NARROW_WIDTH
         if narrow:
             layout["body"].split_column(
                 Layout(self._feed_panel(), name="feed", ratio=3),
+                Layout(self._session_panel(), name="session", ratio=2),
                 Layout(self._trades_panel(), name="trades", ratio=2),
             )
         else:
@@ -458,8 +607,9 @@ class Dashboard:
                 Layout(name="side", ratio=2),
             )
             layout["side"].split_column(
+                Layout(self._session_panel(), name="session", ratio=2),
                 Layout(self._trades_panel(), name="trades", ratio=2),
-                Layout(self._positions_panel(), name="positions", ratio=1),
+                Layout(self._positions_panel(), name="positions", ratio=2),
             )
         return layout
 

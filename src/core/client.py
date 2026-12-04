@@ -309,28 +309,32 @@ async def rpc_endpoint_problem(
         `is unreachable (<cause>)`; never a URL
     """
     body = {"jsonrpc": "2.0", "id": 1, "method": "getHealth"}
+    endpoints = [e.strip() for e in endpoint.split(",") if e.strip()] or [endpoint]
     reason = None
     async with aiohttp.ClientSession(
         timeout=aiohttp.ClientTimeout(total=timeout)
     ) as session:
-        for attempt in range(attempts):
-            if attempt:
-                await asyncio.sleep(2 ** (attempt - 1))
-            try:
-                async with session.post(endpoint, json=body) as response:
-                    if response.status in (HTTP_UNAUTHORIZED, HTTP_FORBIDDEN):
-                        return f"rejected the request (HTTP {response.status})"
-                    if response.status == HTTP_TOO_MANY_REQUESTS or _is_json_rpc(
-                        await response.read()
-                    ):
-                        return None
-                    reason = (
-                        f"HTTP {response.status}"
-                        if response.status >= HTTP_CLIENT_ERROR
-                        else "the answer is not JSON-RPC"
-                    )
-            except (TimeoutError, aiohttp.ClientError, ValueError) as e:
-                reason = _unreachable_cause(e, timeout)
+        for ep in endpoints:
+            for attempt in range(attempts):
+                if attempt:
+                    await asyncio.sleep(2 ** (attempt - 1))
+                try:
+                    async with session.post(ep, json=body) as response:
+                        if response.status in (HTTP_UNAUTHORIZED, HTTP_FORBIDDEN):
+                            reason = f"rejected the request (HTTP {response.status})"
+                            break
+                        if response.status == HTTP_TOO_MANY_REQUESTS or _is_json_rpc(
+                            await response.read()
+                        ):
+                            return None
+                        reason = (
+                            f"HTTP {response.status}"
+                            if response.status >= HTTP_CLIENT_ERROR
+                            else "the answer is not JSON-RPC"
+                        )
+                except (TimeoutError, aiohttp.ClientError, ValueError) as e:
+                    reason = _unreachable_cause(e, timeout)
+            # A healthy endpoint is enough; only report if none answered.
     return f"is unreachable ({reason})"
 
 
@@ -373,10 +377,17 @@ class SolanaClient:
         """Initialize Solana client with RPC endpoint.
 
         Args:
-            rpc_endpoint: URL of the Solana RPC endpoint
+            rpc_endpoint: URL of the Solana RPC endpoint. May hold several
+                comma-separated URLs; the client rotates to the next one on a
+                429 or a connection error, so a maxed-out provider does not
+                stall the bot.
             max_rps: Maximum RPC requests per second (rate limiter)
         """
-        self.rpc_endpoint = rpc_endpoint
+        self._endpoints = [e.strip() for e in rpc_endpoint.split(",") if e.strip()]
+        if not self._endpoints:
+            self._endpoints = [rpc_endpoint]
+        self._endpoint_idx = 0
+        self.rpc_endpoint = self._endpoints[0]
         self._client = None
         self._cached_blockhash: Hash | None = None
         self._blockhash_lock = asyncio.Lock()
@@ -386,6 +397,20 @@ class SolanaClient:
         self._rate_limiter = TokenBucketRateLimiter(max_rps=max_rps)
         self._session: aiohttp.ClientSession | None = None
         self._session_lock = asyncio.Lock()
+
+    def _rotate_endpoint(self, reason: str) -> bool:
+        """Advance to the next RPC endpoint. Returns False when only one exists."""
+        if len(self._endpoints) <= 1:
+            return False
+        self._endpoint_idx = (self._endpoint_idx + 1) % len(self._endpoints)
+        self.rpc_endpoint = self._endpoints[self._endpoint_idx]
+        # Drop the cached solana client so get_client rebuilds on the new URL.
+        self._client = None
+        logger.warning(
+            f"RPC endpoint rotated (index {self._endpoint_idx + 1}/"
+            f"{len(self._endpoints)}): {reason}"
+        )
+        return True
 
     async def start_blockhash_updater(self, interval: float = 5.0):
         """Start background task to update recent blockhash."""
@@ -402,6 +427,7 @@ class SolanaClient:
                         latest.last_valid_block_height
                     )
             except Exception as e:
+                self._rotate_endpoint(f"blockhash fetch: {type(e).__name__}")
                 logger.warning(f"Blockhash fetch failed: {e!s}")
             finally:
                 await asyncio.sleep(interval)
@@ -1174,7 +1200,7 @@ class SolanaClient:
 
             await asyncio.sleep(TX_RESULT_RETRY_DELAY)
 
-    async def post_rpc(
+    async def post_rpc(  # noqa: C901
         self,
         body: dict[str, Any],
         max_retries: int = 3,
@@ -1219,6 +1245,8 @@ class SolanaClient:
                 ) as response:
                     if response.status == HTTP_TOO_MANY_REQUESTS:
                         rate_limit_attempts += 1
+                        if self._rotate_endpoint(f"429 on {method}"):
+                            continue
                         if rate_limit_attempts >= max_429_retries:
                             logger.error(
                                 f"RPC rate limited (429) on {method}, "
@@ -1253,7 +1281,9 @@ class SolanaClient:
             # timeout fires, and it is not an aiohttp.ClientError — without it
             # here every RPC timeout propagated out of post_rpc unretried and
             # crashed the caller with an exception whose str() is empty.
-            except (TimeoutError, aiohttp.ClientError):
+            except (TimeoutError, aiohttp.ClientError) as e:
+                if self._rotate_endpoint(f"{type(e).__name__} on {method}"):
+                    continue
                 error_attempts += 1
                 if error_attempts >= max_retries:
                     logger.exception(

@@ -219,8 +219,12 @@ def _make_model(  # noqa: PLR0913, PLR0917
     size: float,
     fee: float,
     tip: float,
-    slip: float,
+    buy_slip: float,
+    sell_slip: float,
     impact: float,
+    network_fee: float,
+    buy_priority_fee: float,
+    sell_priority_fee: float,
     tp: float,
     sl: float,
     hold: float,
@@ -229,12 +233,15 @@ def _make_model(  # noqa: PLR0913, PLR0917
         size_sol=size,
         fee=fee,
         tip_sol=tip,
-        buy_slippage=slip,
-        sell_slippage=slip,
+        buy_slippage=buy_slip,
+        sell_slippage=sell_slip,
         impact_per_sol=impact,
         take_profit=tp,
         stop_loss=sl,
         hold_seconds=hold,
+        network_fee_sol=network_fee,
+        buy_priority_fee_sol=buy_priority_fee,
+        sell_priority_fee_sol=sell_priority_fee,
     )
 
 
@@ -457,8 +464,12 @@ def run_grid(  # noqa: PLR0913, PLR0917
             base["size"],
             base["fee"],
             base["tip"],
-            base["slip"],
+            base["buy_slip"],
+            base["sell_slip"],
             base["impact"],
+            base["network_fee"],
+            base["buy_priority_fee"],
+            base["sell_priority_fee"],
             g["tp"],
             g["sl"],
             g["hold"],
@@ -512,11 +523,32 @@ def main() -> int:  # noqa: PLR0915
     ap.add_argument("--size", type=float, default=0.05)
     ap.add_argument("--fee", type=float, default=DEFAULT_FEE)
     ap.add_argument("--tip", type=float, default=0.0005)
-    ap.add_argument("--slippage", type=float, default=0.01)
+    ap.add_argument(
+        "--slippage",
+        type=float,
+        default=None,
+        help="legacy symmetric slippage fallback",
+    )
+    ap.add_argument("--buy-slippage", type=float, default=None)
+    ap.add_argument("--sell-slippage", type=float, default=None)
     ap.add_argument("--impact", type=float, default=0.5)
+    ap.add_argument("--network-fee", type=float, default=0.000005)
+    ap.add_argument("--buy-priority-fee", type=float, default=0.0)
+    ap.add_argument("--sell-priority-fee", type=float, default=0.0)
+    ap.add_argument("--tp", type=float, default=None)
+    ap.add_argument("--stop-loss", type=float, default=None)
+    ap.add_argument("--hold-seconds", type=float, default=None)
+    ap.add_argument("--trailing-stop", type=float, default=None)
+    ap.add_argument("--max-open", type=int, default=None)
+    ap.add_argument("--cooldown", type=float, default=None)
+    ap.add_argument("--runup", type=float, default=None)
     ap.add_argument("--max-lines", type=int, default=None)
-    ap.add_argument("--min-liquidity", type=float, default=0.0,
-                    help="skip entries with curve liquidity below this (SOL)")
+    ap.add_argument(
+        "--min-liquidity",
+        type=float,
+        default=0.0,
+        help="skip entries with curve liquidity below this (SOL)",
+    )
     ap.add_argument("--quick", action="store_true", help="smaller grid")
     ap.add_argument("--no-dedup", action="store_true")
     args = ap.parse_args()
@@ -536,12 +568,62 @@ def main() -> int:  # noqa: PLR0915
         "size": args.size,
         "fee": args.fee,
         "tip": args.tip,
-        "slip": args.slippage,
+        "buy_slip": (
+            args.buy_slippage
+            if args.buy_slippage is not None
+            else args.slippage
+            if args.slippage is not None
+            else 0.01
+        ),
+        "sell_slip": (
+            args.sell_slippage
+            if args.sell_slippage is not None
+            else args.slippage
+            if args.slippage is not None
+            else 0.01
+        ),
         "impact": args.impact,
+        "network_fee": args.network_fee,
+        "buy_priority_fee": args.buy_priority_fee,
+        "sell_priority_fee": args.sell_priority_fee,
         "min_liq": args.min_liquidity,
     }
 
+    tp_values = [args.tp] if args.tp is not None else None
+    sl_values = [args.stop_loss] if args.stop_loss is not None else None
+    hold_values = [args.hold_seconds] if args.hold_seconds is not None else None
+    trailing_values = [args.trailing_stop] if args.trailing_stop is not None else None
+    open_values = [args.max_open] if args.max_open is not None else None
+    runup_values = [args.runup] if args.runup is not None else [None]
+    cooldown_value = args.cooldown if args.cooldown is not None else 300.0
+
     if args.quick:
+        default_grid = (0.3, 1.0), (0.2, 0.4), (120.0, 300.0), (None, 0.2), (4, 8)
+    else:
+        default_grid = (
+            (0.3, 0.5, 1.0, 2.0, 3.0),
+            (0.2, 0.4),
+            (120.0, 300.0),
+            (None, 0.2),
+            (4, 8, 16),
+        )
+    tp_values = tp_values or list(default_grid[0])
+    sl_values = sl_values or list(default_grid[1])
+    hold_values = hold_values or list(default_grid[2])
+    trailing_values = trailing_values or list(default_grid[3])
+    open_values = open_values or list(default_grid[4])
+    if args.quick or any(
+        value is not None
+        for value in (
+            args.tp,
+            args.stop_loss,
+            args.hold_seconds,
+            args.trailing_stop,
+            args.max_open,
+            args.cooldown,
+            args.runup,
+        )
+    ):
         grid = [
             {
                 "tp": tp,
@@ -550,15 +632,16 @@ def main() -> int:  # noqa: PLR0915
                 "trailing": tr,
                 "breakeven": be,
                 "max_open": mo,
-                "cooldown": 300.0,
-                "runup": None,
+                "cooldown": cooldown_value,
+                "runup": runup,
             }
-            for tp in (0.3, 1.0)
-            for sl in (0.2, 0.4)
-            for h in (120.0, 300.0)
-            for tr in (None, 0.2)
+            for tp in tp_values
+            for sl in sl_values
+            for h in hold_values
+            for tr in trailing_values
             for be in (None,)
-            for mo in (4, 8)
+            for mo in open_values
+            for runup in runup_values
         ]
     else:
         grid = [
@@ -569,15 +652,16 @@ def main() -> int:  # noqa: PLR0915
                 "trailing": tr,
                 "breakeven": be,
                 "max_open": mo,
-                "cooldown": 300.0,
-                "runup": None,
+                "cooldown": cooldown_value,
+                "runup": runup,
             }
-            for tp in (0.3, 0.5, 1.0, 2.0)
-            for sl in (0.2, 0.4)
-            for h in (120.0, 300.0)
-            for tr in (None, 0.2)
+            for tp in tp_values
+            for sl in sl_values
+            for h in hold_values
+            for tr in trailing_values
             for be in (None,)
-            for mo in (4, 8, 16)
+            for mo in open_values
+            for runup in runup_values
         ]
 
     all_results: dict[str, list] = {}
@@ -601,8 +685,12 @@ def main() -> int:  # noqa: PLR0915
                 base["size"],
                 base["fee"],
                 base["tip"],
-                base["slip"],
+                base["buy_slip"],
+                base["sell_slip"],
                 base["impact"],
+                base["network_fee"],
+                base["buy_priority_fee"],
+                base["sell_priority_fee"],
                 best_g["tp"],
                 best_g["sl"],
                 best_g["hold"],

@@ -13,8 +13,11 @@ from solders.pubkey import Pubkey
 
 SOL_QUOTE_MINT = str(Pubkey.default())
 HISTORY_MAX_AGE_SECONDS = 7 * 24 * 60 * 60
-HISTORY_MIN_TRADES = 5
+HISTORY_MIN_TRADES = 12
+HISTORY_MIN_OOS_TRADES = 5
 HISTORY_BUNDLE_MIN_WALLETS = 3
+WALK_FORWARD_MIN_TRAIN_FRACTION = 0.5
+MIN_WALLET_SAMPLE = 2
 
 
 @dataclass(frozen=True)
@@ -37,6 +40,28 @@ class WalletPerformance:
 
 
 @dataclass(frozen=True)
+class WalkForwardWallet:
+    """A wallet's training score and later holdout results."""
+
+    wallet: str
+    train_trades: int
+    train_score: float
+    train_net_without_best_sol: float
+    test_trades: int
+    test_net_sol: float
+    test_net_without_best_sol: float
+    required_test_trades: int = HISTORY_MIN_OOS_TRADES
+
+    @property
+    def eligible(self) -> bool:
+        return (
+            self.train_net_without_best_sol > 0
+            and self.test_trades >= self.required_test_trades
+            and self.test_net_without_best_sol > 0
+        )
+
+
+@dataclass(frozen=True)
 class HistoryDiscovery:
     candidates: list[WalletPerformance]
     accepted_events: int
@@ -56,6 +81,9 @@ class CopyModel:
     take_profit: float
     stop_loss: float
     hold_seconds: float
+    network_fee_sol: float = 0.000005
+    buy_priority_fee_sol: float = 0.0
+    sell_priority_fee_sol: float = 0.0
 
     def __post_init__(self) -> None:
         values = (
@@ -68,12 +96,18 @@ class CopyModel:
             self.take_profit,
             self.stop_loss,
             self.hold_seconds,
+            self.network_fee_sol,
+            self.buy_priority_fee_sol,
+            self.sell_priority_fee_sol,
         )
         if (
             not all(math.isfinite(value) for value in values)
             or self.size_sol <= 0
             or self.fee < 0
             or self.tip_sol < 0
+            or self.network_fee_sol < 0
+            or self.buy_priority_fee_sol < 0
+            or self.sell_priority_fee_sol < 0
             or self.buy_slippage < 0
             or self.sell_slippage < 0
             or self.impact_per_sol < 0
@@ -100,10 +134,17 @@ def copy_exit_thresholds(entry_fill: float, model: CopyModel) -> tuple[float, fl
 def copy_trade_pnl(entry_fill: float, exit_price: float, model: CopyModel) -> float:
     impact = model.impact_per_sol * model.size_sol
     tokens = model.size_sol / entry_fill
-    spent = model.size_sol * (1 + model.fee) + model.tip_sol
+    spent = (
+        model.size_sol * (1 + model.fee)
+        + model.tip_sol
+        + model.network_fee_sol
+        + model.buy_priority_fee_sol
+    )
     proceeds = (
         tokens * exit_price * (1 - model.sell_slippage - impact) * (1 - model.fee)
         - model.tip_sol
+        - model.network_fee_sol
+        - model.sell_priority_fee_sol
     )
     return proceeds - spent
 
@@ -307,7 +348,26 @@ def _build_wallet_pnls(
 
     Returns (wallet_pnls, skipped_bundle_buys, skipped_late_entries).
     """
-    wallet_pnls: dict[str, list[float]] = defaultdict(list)
+    outcomes, skipped_bundle_buys, skipped_late_entries = _build_wallet_outcomes(
+        by_mint, model, max_entry_runup_pct
+    )
+    return (
+        {
+            wallet: [pnl for _timestamp, pnl in rows]
+            for wallet, rows in outcomes.items()
+        },
+        skipped_bundle_buys,
+        skipped_late_entries,
+    )
+
+
+def _build_wallet_outcomes(
+    by_mint: dict[str, list[HistoricalTrade]],
+    model: CopyModel,
+    max_entry_runup_pct: float | None = None,
+) -> tuple[dict[str, list[tuple[float, float]]], int, int]:
+    """Return each simulated copy PnL with its entry timestamp."""
+    wallet_outcomes: dict[str, list[tuple[float, float]]] = defaultdict(list)
     skipped_bundle_buys = 0
     skipped_late_entries = 0
     for events in by_mint.values():
@@ -337,8 +397,8 @@ def _build_wallet_pnls(
                 continue
             pnl = _copy_pnl(events, entry_index, model)
             if pnl is not None and math.isfinite(pnl):
-                wallet_pnls[wallet].append(pnl)
-    return wallet_pnls, skipped_bundle_buys, skipped_late_entries
+                wallet_outcomes[wallet].append((entry.timestamp, pnl))
+    return wallet_outcomes, skipped_bundle_buys, skipped_late_entries
 
 
 def discover_and_score_wallets(
@@ -386,6 +446,96 @@ def discover_and_score_wallets(
         min_trades=min_trades,
     )
     return discovery, scored
+
+
+def walk_forward_wallets(  # noqa: PLR0913 - explicit validation inputs
+    path: str | Path,
+    *,
+    model: CopyModel,
+    max_entry_runup_pct: float | None = None,
+    train_fraction: float = 0.7,
+    min_train_trades: int = HISTORY_MIN_TRADES,
+    min_test_trades: int = HISTORY_MIN_OOS_TRADES,
+    min_train_score: float = 0.0,
+    max_age_seconds: float = HISTORY_MAX_AGE_SECONDS,
+    as_of: float | None = None,
+) -> tuple[HistoryDiscovery, list[WalkForwardWallet]]:
+    """Select wallets on earlier trades and require later, independent profits.
+
+    Trades within one hold period of the split or data end are omitted so an
+    exit cannot borrow prices from the other partition or an incomplete tail.
+    """
+    if (
+        not WALK_FORWARD_MIN_TRAIN_FRACTION <= train_fraction < 1.0
+        or min_train_trades < MIN_WALLET_SAMPLE
+        or min_test_trades < MIN_WALLET_SAMPLE
+        or not math.isfinite(min_train_score)
+        or not math.isfinite(max_age_seconds)
+        or max_age_seconds <= 0
+    ):
+        raise ValueError("invalid walk-forward wallet limits")  # noqa: TRY003
+    reference_time = as_of if as_of is not None else datetime.now().timestamp()
+    trades, rows = _load_trades(
+        Path(path), as_of=reference_time, max_age_seconds=max_age_seconds
+    )
+    empty = HistoryDiscovery([], len(trades), rows - len(trades), 0, 0)
+    if not trades:
+        return empty, []
+
+    split_index = int(len(trades) * train_fraction)
+    if split_index < 1 or split_index >= len(trades):
+        return empty, []
+    split_time = trades[split_index].timestamp
+    end_time = trades[-1].timestamp
+    by_mint: dict[str, list[HistoricalTrade]] = defaultdict(list)
+    for trade in trades:
+        by_mint[trade.mint].append(trade)
+    outcomes, skipped_bundles, skipped_late = _build_wallet_outcomes(
+        by_mint, model, max_entry_runup_pct
+    )
+
+    scores: list[WalkForwardWallet] = []
+    train_end = split_time - model.hold_seconds
+    test_end = end_time - model.hold_seconds
+    for wallet, wallet_rows in outcomes.items():
+        train = [pnl for timestamp, pnl in wallet_rows if timestamp < train_end]
+        test = [
+            pnl for timestamp, pnl in wallet_rows if split_time <= timestamp <= test_end
+        ]
+        train_score = compute_wallet_score(wallet, train, min_trades=min_train_trades)
+        if train_score is None:
+            continue
+        test_net = sum(test)
+        test_without_best = test_net - max(test, default=0.0)
+        scores.append(
+            WalkForwardWallet(
+                wallet=wallet,
+                train_trades=len(train),
+                train_score=train_score.score,
+                train_net_without_best_sol=train_score.net_without_best_sol,
+                test_trades=len(test),
+                test_net_sol=test_net,
+                test_net_without_best_sol=test_without_best,
+                required_test_trades=min_test_trades,
+            )
+        )
+
+    scores.sort(
+        key=lambda score: (
+            score.eligible,
+            score.test_net_without_best_sol,
+            score.test_trades,
+        ),
+        reverse=True,
+    )
+    discovery = HistoryDiscovery(
+        [],
+        len(trades),
+        rows - len(trades),
+        skipped_bundles,
+        skipped_late,
+    )
+    return discovery, scores
 
 
 @dataclass(frozen=True)

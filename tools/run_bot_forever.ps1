@@ -1,9 +1,8 @@
-# Watchdog: run the pump.fun smart-money-copy bot 24/7, auto-restarting on crash.
+﻿# Watchdog: run the pump.fun smart-money-copy bot 24/7, auto-restarting on crash.
 # Clears stale lock files and orphaned multiprocessing children before each start,
 # so a hard crash never leaves the positions file locked. Logs to logs/watchdog.log.
 #
 # Usage (foreground):  powershell -ExecutionPolicy Bypass -File tools\run_bot_forever.ps1
-# Auto-start at logon: register a Scheduled Task that runs this file (see README).
 
 $ErrorActionPreference = "Continue"
 $Repo = Split-Path -Parent $PSScriptRoot

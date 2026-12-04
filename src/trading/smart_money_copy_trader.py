@@ -52,7 +52,7 @@ from trading.smart_money_history import (
     HISTORY_MAX_AGE_SECONDS,
     HISTORY_MIN_TRADES,
     CopyModel,
-    discover_and_score_wallets,
+    walk_forward_wallets,
 )
 from utils.health import HealthServer
 from utils.idl_parser import IDLParser
@@ -451,6 +451,15 @@ class SmartMoneyCopyTrader:
             max_daily_loss_sol=max_daily_loss_sol,
             max_drawdown_sol=settings.max_drawdown_sol,
             position_size_equity_pct=settings.position_size_equity_pct,
+            state_file=(
+                f"{settings.positions_file}.risk.json"
+                if settings.positions_file
+                and (
+                    max_daily_loss_sol is not None
+                    or settings.max_drawdown_sol is not None
+                )
+                else None
+            ),
         )
         self._initial_balance_sol: float | None = None
         self._signal_times: dict[str, float] = {}
@@ -660,7 +669,13 @@ class SmartMoneyCopyTrader:
         except Exception as e:
             logger.warning(f"Could not fetch followable wallets: {e}")
             return
-        items = data if isinstance(data, list) else data.get("wallets", []) if isinstance(data, dict) else []
+        items = (
+            data
+            if isinstance(data, list)
+            else data.get("wallets", [])
+            if isinstance(data, dict)
+            else []
+        )
         new_wallets: set[str] = set()
         for w in items:
             addr = w.get("address") if isinstance(w, dict) else w
@@ -682,7 +697,11 @@ class SmartMoneyCopyTrader:
             try:
                 path = Path(self.wallets_file)
                 existing = path.read_text(encoding="utf-8") if path.exists() else ""
-                present = {ln.strip() for ln in existing.splitlines() if ln.strip() and not ln.strip().startswith("#")}
+                present = {
+                    ln.strip()
+                    for ln in existing.splitlines()
+                    if ln.strip() and not ln.strip().startswith("#")
+                }
                 to_append = [w for w in sorted(new_wallets) if w not in present]
                 if to_append:
                     with path.open("a", encoding="utf-8") as f:
@@ -756,9 +775,11 @@ class SmartMoneyCopyTrader:
             self._persist_new_wallets()
 
     def _refresh_history_wallets(self) -> None:
-        """Refresh candidates from recent, cost-adjusted copy outcomes."""
+        """Refresh wallets that pass an out-of-sample copy simulation."""
         if not self.history_file:
             return
+        self._history_wallets = set()
+        self._wallet_scores = {}
         try:
             copy_model = CopyModel(
                 size_sol=self.buy_amount_sol,
@@ -770,45 +791,58 @@ class SmartMoneyCopyTrader:
                 take_profit=float(self.tp_pct),
                 stop_loss=float(self.sl_pct),
                 hold_seconds=self.hold_seconds,
+                network_fee_sol=0.000005,
+                buy_priority_fee_sol=self._priority_fee_estimate(
+                    "buy", int(float(self.tp_pct) * 10000)
+                ),
+                sell_priority_fee_sol=self._priority_fee_estimate("sell"),
             )
-            discovery, scored = discover_and_score_wallets(
+            discovery, scored = walk_forward_wallets(
                 self.history_file,
                 model=copy_model,
-                top=self.top,
-                min_trades=HISTORY_MIN_TRADES,
                 max_age_seconds=HISTORY_MAX_AGE_SECONDS,
                 max_entry_runup_pct=self.max_entry_runup_pct,
-                min_score=self.min_score,
+                min_train_trades=HISTORY_MIN_TRADES,
+                min_train_score=self.min_score,
             )
         except (OSError, UnicodeError, ValueError) as e:
             logger.warning(f"Smart-money history source failed: {e}")
             return
-
-        self._history_wallets = {s.wallet for s in scored}
-        self._wallet_scores = {s.wallet: s.score for s in scored}
+        eligible = [score for score in scored if score.eligible]
+        eligible = [score for score in eligible if score.train_score >= self.min_score]
+        eligible = eligible[: self.top]
+        self._history_wallets = {score.wallet for score in eligible}
+        self._wallet_scores = {score.wallet: score.train_score for score in eligible}
         logger.info(
             "Smart-money history: "
             f"{discovery.accepted_events} recent trades, "
             f"{discovery.rejected_rows} skipped rows, "
             f"{discovery.skipped_bundle_buys} bundle-like buys and "
             f"{discovery.skipped_late_entries} late buys filtered, "
-            f"{len(scored)} scored wallets >= {self.min_score} pts"
+            f"{len(scored)} wallets scored, {len(eligible)} passed train and "
+            "out-of-sample filters"
         )
-        if scored:
-            top5 = ", ".join(f"{s.wallet[:8]}...={s.score}" for s in scored[:5])
+        if eligible:
+            top5 = ", ".join(
+                f"{score.wallet[:8]}...={score.test_net_without_best_sol:+.4f} SOL"
+                for score in eligible[:5]
+            )
             logger.info(f"Top scored wallets: {top5}")
         if not self._history_wallets:
             logger.warning(
-                "Smart-money history found no wallets meeting the "
-                f"{HISTORY_MIN_TRADES}-trade and {self.min_score}-point score rules"
+                "Smart-money history found no wallets meeting the training and "
+                "out-of-sample trade and profitability rules; all new buys are gated"
             )
 
     def _rebuild_proven_wallets(self) -> None:
-        self.proven_wallets = (
+        sources = (
             self._api_wallets
             | self._file_wallets
             | self._history_wallets
             | self.learned_wallets
+        )
+        self.proven_wallets = (
+            sources & self._history_wallets if self.history_file else sources
         )
 
     def _log_wallet_sources(self) -> None:
@@ -902,10 +936,27 @@ class SmartMoneyCopyTrader:
         return max(SCORE_MIN_MULTIPLIER, min(SCORE_MAX_MULTIPLIER, multiplier))
 
     def _daily_loss_hit(self) -> bool:
-        """True if session realized PnL has hit the max daily loss limit."""
+        """True if persisted UTC-day realized PnL hit the loss limit."""
         if self.max_daily_loss_sol is None:
             return False
-        return self._session_realized_pnl <= -abs(self.max_daily_loss_sol)
+        return self.risk_engine.daily_realized_sol <= -abs(self.max_daily_loss_sol)
+
+    def _priority_fee_estimate(self, side: str, edge_bps: int = 0) -> float:
+        """Estimate the configured priority fee for one transaction in SOL."""
+        settings = self.settings
+        cap = max(int(settings.hard_cap_prior_fee), 0)
+        if settings.enable_dynamic_priority_fee:
+            micro_lamports = cap
+        elif settings.enable_fixed_priority_fee:
+            micro_lamports = max(int(settings.fixed_priority_fee), 0)
+        else:
+            return 0.0
+        if side == "buy" and edge_bps > 0:
+            multiplier = min(1.0 + edge_bps / 500.0, 5.0)
+            micro_lamports = int(micro_lamports * multiplier)
+        micro_lamports = min(micro_lamports, cap)
+        units = (settings.compute_units or {}).get(side, 200_000)
+        return micro_lamports * int(units) / 1_000_000_000_000_000
 
     def _status_dict(self) -> dict:
         """JSON-serialisable snapshot of bot state for the /status endpoint."""
@@ -920,6 +971,7 @@ class SmartMoneyCopyTrader:
             "min_liquidity_sol": self.min_liquidity_sol,
             "max_balance_usage_pct": self.max_balance_usage_pct,
             "max_daily_loss_sol": self.max_daily_loss_sol,
+            "daily_realized_pnl": self.risk_engine.daily_realized_sol,
             "max_drawdown_sol": self.risk_engine.max_drawdown_sol,
             "position_size_equity_pct": self.risk_engine.position_size_equity_pct,
             "max_price_impact_pct": self.max_price_impact_pct,
@@ -965,12 +1017,13 @@ class SmartMoneyCopyTrader:
         ]:
             self._source_wallets.pop(mint, None)
             self._signal_times.pop(mint, None)
-        if self.max_daily_loss_sol is not None and self._session_realized_pnl <= -abs(
-            self.max_daily_loss_sol
+        if (
+            self.max_daily_loss_sol is not None
+            and self.risk_engine.daily_realized_sol <= -abs(self.max_daily_loss_sol)
         ):
             logger.warning(
                 f"Daily loss limit {self.max_daily_loss_sol} SOL reached "
-                f"(session PnL {self._session_realized_pnl:.6f} SOL); "
+                f"(UTC-day PnL {self.risk_engine.daily_realized_sol:.6f} SOL); "
                 f"no new copies will be opened"
             )
 
@@ -979,28 +1032,27 @@ class SmartMoneyCopyTrader:
         if self._warehouse:
             self._warehouse.record_exit(**exit_data)
 
-        # Reduce cluster exposures using stored buy amount
-        mint = exit_data.get("mint", "")
-        buy_amount_sol = self._mint_buy_amount.pop(mint, 0.0)
-        if buy_amount_sol > 0:
-            # Get creator for this mint
-            creator_wallets = self._creator_wallets.get(mint, set())
-            creator_key = next(iter(creator_wallets)) if creator_wallets else "unknown"
-            wallet_cluster = "default"
-            metadata_cluster = "default"
+        self._release_copy_exposure(str(exit_data.get("mint", "")))
 
-            self._creator_exposure[creator_key] = max(
-                0.0, self._creator_exposure.get(creator_key, 0.0) - buy_amount_sol
-            )
-            self._wallet_cluster_exposure[wallet_cluster] = max(
-                0.0,
-                self._wallet_cluster_exposure.get(wallet_cluster, 0.0) - buy_amount_sol,
-            )
-            self._metadata_cluster_exposure[metadata_cluster] = max(
-                0.0,
-                self._metadata_cluster_exposure.get(metadata_cluster, 0.0)
-                - buy_amount_sol,
-            )
+    def _release_copy_exposure(self, mint: str) -> None:
+        """Release reserved exposure after a copy fails or its position exits."""
+        buy_amount_sol = self._mint_buy_amount.pop(mint, 0.0)
+        if buy_amount_sol <= 0:
+            return
+
+        creator_wallets = self._creator_wallets.get(mint, set())
+        creator_key = next(iter(creator_wallets)) if creator_wallets else "unknown"
+        self._creator_exposure[creator_key] = max(
+            0.0, self._creator_exposure.get(creator_key, 0.0) - buy_amount_sol
+        )
+        self._wallet_cluster_exposure["default"] = max(
+            0.0,
+            self._wallet_cluster_exposure.get("default", 0.0) - buy_amount_sol,
+        )
+        self._metadata_cluster_exposure["default"] = max(
+            0.0,
+            self._metadata_cluster_exposure.get("default", 0.0) - buy_amount_sol,
+        )
 
     async def _reputation_loop(self) -> None:
         """Auto-discover wallets that reach TP in the session."""
@@ -1257,7 +1309,11 @@ class SmartMoneyCopyTrader:
                     user_str,
                     is_buy=True,
                     proven_wallets=self.proven_wallets,
-                    learned_wallets=self.learned_wallets,
+                    learned_wallets=(
+                        self.learned_wallets & self._history_wallets
+                        if self.history_file
+                        else self.learned_wallets
+                    ),
                     copied_mints=self.copied_mints,
                 ):
                     block_reason = copy_signal_block_reason(
@@ -1379,6 +1435,7 @@ class SmartMoneyCopyTrader:
 
     def _abandon_copy(self, mint_str: str) -> None:
         """Release the slot and per-mint state of a copy that did not open."""
+        self._release_copy_exposure(mint_str)
         self.copied_mints.discard(mint_str)
         self._source_wallets.pop(mint_str, None)
         self._signal_times.pop(mint_str, None)
@@ -1483,7 +1540,9 @@ class SmartMoneyCopyTrader:
             return
         equity_sol = lamports_to_sol(equity_lamports)
         self.risk_engine.update_peak(equity_sol)
-        block = self.risk_engine.block_reason(self.risk_engine.realized_sol, equity_sol)
+        block = self.risk_engine.block_reason(
+            self.risk_engine.daily_realized_sol, equity_sol
+        )
         if block is not None:
             logger.info(f"Skipping smart-money signal on {mint_str[:8]}...: {block}")
             self._abandon_copy(mint_str)
@@ -1546,34 +1605,27 @@ class SmartMoneyCopyTrader:
         creator = self._creator_wallets.get(mint_str, set())
         creator_key = next(iter(creator)) if creator else "unknown"
         creator_exposure = self._creator_exposure.get(creator_key, 0.0)
-        wallet_cluster = "default"  # TODO: implement wallet clustering
+        if creator and self.max_per_creator_pct > 0:
+            creator_limit = equity_sol * self.max_per_creator_pct
+            creator_remaining = creator_limit - creator_exposure
+            buy_amount_sol = min(buy_amount_sol, max(creator_remaining, 0.0))
+            if buy_amount_sol < self.min_size_sol:
+                logger.info(
+                    f"Skipping smart-money signal on {mint_str[:8]}...: "
+                    f"creator exposure {creator_exposure:.4f} SOL leaves less than "
+                    f"the minimum size under the {creator_limit:.4f} SOL limit"
+                )
+                self._abandon_copy(mint_str)
+                return
+
+        # Wallet and metadata cluster keys are not derived yet. Do not aggregate
+        # unrelated signals into a synthetic cluster or enforce a misleading cap.
+        wallet_cluster = "default"
+        metadata_cluster = "default"
         wallet_cluster_exposure = self._wallet_cluster_exposure.get(wallet_cluster, 0.0)
-        metadata_cluster = "default"  # TODO: implement metadata clustering
         metadata_cluster_exposure = self._metadata_cluster_exposure.get(
             metadata_cluster, 0.0
         )
-
-        if False and creator_exposure >= equity_sol * self.max_per_creator_pct:
-            logger.info(
-                f"Skipping smart-money signal on {mint_str[:8]}...: "
-                f"creator exposure {creator_exposure:.4f} SOL exceeds limit"
-            )
-            self._abandon_copy(mint_str)
-            return
-        if False and wallet_cluster_exposure >= equity_sol * self.max_per_wallet_cluster_pct:
-            logger.info(
-                f"Skipping smart-money signal on {mint_str[:8]}...: "
-                f"wallet cluster exposure {wallet_cluster_exposure:.4f} SOL exceeds limit"
-            )
-            self._abandon_copy(mint_str)
-            return
-        if False and metadata_cluster_exposure >= equity_sol * self.max_per_metadata_cluster_pct:
-            logger.info(
-                f"Skipping smart-money signal on {mint_str[:8]}...: "
-                f"metadata cluster exposure {metadata_cluster_exposure:.4f} SOL exceeds limit"
-            )
-            self._abandon_copy(mint_str)
-            return
 
         # Update cluster exposures
         self._creator_exposure[creator_key] = creator_exposure + buy_amount_sol

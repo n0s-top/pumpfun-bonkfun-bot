@@ -110,6 +110,15 @@ close of a sold position at shutdown.
 
 ## Trade figures and PnL
 
+## Risk state
+
+`RiskEngine` stores its daily realized SOL PnL and wallet SOL-balance high-water
+mark in `<positions file>.risk.json`. Both reset on the next UTC day and survive
+process restarts. A missing state file starts a new day; an unreadable or
+unwritable one blocks new buys. The drawdown mark tracks liquid SOL only, not
+the changing value of open token positions. Existing positions continue to
+their configured exits after either kill switch trips.
+
 Every landed buy and sale, a late-confirmed one included, is read back with
 `SolanaClient.get_trade_deltas` (`core/trade_deltas.py`, one reader for both
 sides; only a transaction the wallet paid for): the wallet's own coin, quote,

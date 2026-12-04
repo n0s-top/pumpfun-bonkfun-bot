@@ -136,9 +136,9 @@ class TraderSettings:
     # Fraction of the wallet's initial SOL the bot may deploy (0.8 = 80%); new
     # buys stop once the balance falls below the rest. None: no cap.
     max_balance_usage_pct: float | None = None
-    # Stop opening new buys once realized session loss hits this (SOL). None: off.
+    # Stop new buys once UTC-day realized losses hit this (SOL). None: off.
     max_daily_loss_sol: float | None = None
-    # Stop opening new buys once equity falls this far from its session peak (SOL).
+    # Stop new buys when SOL balance falls this far from its UTC-day high (SOL).
     max_drawdown_sol: float | None = None
     # Cap each buy to this fraction of wallet SOL equity (1.0 = all equity). None: off.
     position_size_equity_pct: float | None = None

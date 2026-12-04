@@ -319,6 +319,15 @@ class UniversalTrader:
             max_daily_loss_sol=settings.max_daily_loss_sol,
             max_drawdown_sol=settings.max_drawdown_sol,
             position_size_equity_pct=settings.position_size_equity_pct,
+            state_file=(
+                f"{settings.positions_file}.risk.json"
+                if settings.positions_file
+                and (
+                    settings.max_daily_loss_sol is not None
+                    or settings.max_drawdown_sol is not None
+                )
+                else None
+            ),
         )
         self._session_realized_sol = 0.0
         self._health_server: HealthServer | None = None
@@ -598,6 +607,8 @@ class UniversalTrader:
             "positions_held": len(store.held_mints()) if store else 0,
             "positions_pending": len(store.pending_mints()) if store else 0,
             "session_realized_sol": round(self._session_realized_sol, 6),
+            "daily_realized_sol": round(self.risk_engine.daily_realized_sol, 6),
+            "peak_wallet_sol": self.risk_engine.peak_equity_sol,
             "stopped_on_error": self.stopped_on_error,
         }
 
@@ -804,7 +815,7 @@ class UniversalTrader:
             )
             equity_sol = lamports_to_sol(equity_lamports)
             block = self.risk_engine.block_reason(
-                self._session_realized_sol, equity_sol
+                self.risk_engine.daily_realized_sol, equity_sol
             )
             if block is not None:
                 logger.info(f"Skipping {token_info.symbol} - {block}")

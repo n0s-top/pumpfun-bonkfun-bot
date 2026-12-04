@@ -20,13 +20,15 @@ cannot be mislabeled as SOL prices.
 ## Smart-money wallet discovery
 
 The `smart_money.history_file` bot setting can point to this JSONL file. The
-smart-money copy trader uses only the latest seven days of SOL-quoted trades,
-simulates the configured buy size and TP/SL/hold exits with the fee, tip,
-slippage, and price-impact assumptions used by the backtest, and merges
-qualifying wallets with the public Three.ws leaderboard and the optional wallet
-file. Each wallet is scored on its first buy per mint, even when another wallet
-bought that mint earlier. A history candidate needs at least 12 closed simulated
-trades and must remain net profitable after its best trade is removed.
+smart-money copy trader uses only the latest seven days of SOL-quoted trades.
+It simulates first buys per mint with venue fees, modeled tips, separate buy and
+sell slippage, price impact, network fees and configured priority fees. It
+splits that timeline chronologically: a wallet needs at least 12 training
+trades, positive training PnL after removing its best trade, at least five later
+holdout trades, and positive holdout PnL after removing its best trade. Entries
+within one maximum holding period of the split or data end are excluded. This
+gate applies to API, file, history and auto-discovered wallets; when the history
+source is unavailable or no wallet passes, new buys are blocked.
 
 History scoring excludes a first buy when three or more distinct wallets bought
 the same mint in the same slot, a bundle-like coordination heuristic. Live
@@ -41,6 +43,10 @@ same-slot signal can be ambiguous, and its cost model is an estimate. The bot
 reports source counts and skips stale leaderboard entries whose
 `last_active_at` is more than seven days old. Keep this in paper/offline
 validation until the history covers multiple market conditions.
+
+`tools/backtest_all.py` accepts `--buy-slippage` and `--sell-slippage` plus
+network and priority fee estimates. Use the live values when evaluating a bot;
+the legacy `--slippage` option remains as a symmetric fallback.
 
 ## Optional historical download
 

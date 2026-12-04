@@ -156,7 +156,7 @@ EqiFgyNw6kgrmYstWyrP8VjKhka7XEmKTZzHSmwpr1Zb
 # [pruned 2026-12-03] 5GogMT9rwxkBonTKeCWxcqpnF9bkT6RkJg1B8yYC8xZ3
 # [pruned 2026-12-03] 5UwmXspLVnWgo7gr66XRwgBU8SAqZ87r8wN2Cnpoz5KK
 # [pruned 2026-12-03] 5ZtzVYRuF7sEhot31S68xHRCKDMkDdFtTp1iujTRjowV
-5vBiZRxLx7kDsmbozipSFSdAsbPUAXqvuhZcX7BvSmUZ
+# [filtered: nonpositive modeled net excluding best, 42 trades] 5vBiZRxLx7kDsmbozipSFSdAsbPUAXqvuhZcX7BvSmUZ
 # [pruned 2026-12-03] 5w8xtjc649Z628jVvJkwQE5p9aMhV2cUSWr8RVV9BieU
 # [pruned 2026-12-03] 61mzXSSzh8io33Jzfdk6M35vwQ23tYrkFHicMpzPhMoS
 # [pruned 2026-12-03] 6L6CtfmmtLR46mahgFNwcDv25P19zZSNtRKBnj2UuLU5
@@ -189,7 +189,7 @@ EqiFgyNw6kgrmYstWyrP8VjKhka7XEmKTZzHSmwpr1Zb
 # [pruned 2026-12-03] BaAyxedGtC5qKRpKbhnP5d2Eh4ymCAXN5FNTq56713VG
 # [pruned 2026-12-03] Bk7WqhbkjLvdmdcauMyZ2AVJWd8u1bzFHcEg9Sb6VbG
 # [pruned 2026-12-03] BpDdCXrrYMPErF8rg1B8DTkC7ELe8Qs9bmRsQHDJgyjG
-BwWK17cbHxwWBKZkUYvzxLcNQ1YVyaFezduWbtm2de6s
+# [filtered: nonpositive modeled net excluding best, 2128 trades] BwWK17cbHxwWBKZkUYvzxLcNQ1YVyaFezduWbtm2de6s
 # [pruned 2026-12-03] C4DGHKBfE3KZMKaJxZxxQWyM1ALynDHcq9BJFVHAgyUV
 # [pruned 2026-12-03] C8rTY9vuRv76MnPAprhs61n132EuAUPbxNckYytgfNia
 # [pruned 2026-12-03] CnQJkNpNoTqZ2XN5nQLsDfoTnXU7nggx48yD4zPYCRqN
@@ -225,7 +225,7 @@ BwWK17cbHxwWBKZkUYvzxLcNQ1YVyaFezduWbtm2de6s
 # [pruned 2026-12-03] STorreSu8X6yPLmiEScNHSGDinqV7j84hWjmvH9SPwk
 # [pruned 2026-12-03] SmsA6Whq5iQ6n6wk4srD7HcMWwcADRh5R7mpwub2w4i
 # [pruned 2026-12-03] TwxgKbsGWMQVj6sjK2FrXrvB8XqSanH4urggbgqZgkz
-apexpDoPm9ypJ97YoUk6eNiZHZWqqq3Ktgfmv94QAov
+# [filtered: nonpositive modeled net excluding best, 38 trades] apexpDoPm9ypJ97YoUk6eNiZHZWqqq3Ktgfmv94QAov
 # [pruned 2026-12-03] ftj1wujokaA9Scdnt5eUqbq6W5Dmv2XT4Z69fDVHEiT
 # [pruned 2026-12-03] i7ueRMbW19o9QjYtjJcD6bAxgMcxJEaSbU5mFCzXwAZ
 # [pruned 2026-12-03] nya666pQkP3PzWxi7JngU3rRMHuc7zbLK8c8wxQ4qpT
@@ -298,7 +298,7 @@ MobS6L5HhVJtxpeafDgREsweWFh53xFoUeP9pgbaDSf
 # [pruned 2026-12-03] 5GdhWwxC4kVnPCcDPJckFm6RV8z8RyWK4Lt2GWJsrZAh
 # [pruned 2026-12-03] 5MxvjuvLwqqLyegnnDJyXDjb4iirUr7ZJkFMCt5cb4TD
 # [pruned 2026-12-03] 5ZMCQ79UkZJRjSaiWSc6wFWRAsZPXxroWphBMEvdd7ki
-6nU2L7MQVUWjtdKHVpuZA9aind73nd3rXC4YFo8KQCy4
+# [filtered: nonpositive modeled net excluding best, 19 trades] 6nU2L7MQVUWjtdKHVpuZA9aind73nd3rXC4YFo8KQCy4
 # [pruned 2026-12-03] 7BjZdCcUpBRzEjkrLramz5v9gZ46eWjjsvfDmMd7n7ku
 # [pruned 2026-12-03] 7HXLZBRkMMJQEVUpNYmghAFwDeFAnZGeCzfBuGeYXtoB
 # [pruned 2026-12-03] 7NDrYnFbsjYoKysQYmUjzPWARNvrmx8H1ii3kBBdrSYR
@@ -342,3 +342,196 @@ MobS6L5HhVJtxpeafDgREsweWFh53xFoUeP9pgbaDSf
 # [pruned 2026-12-03] NkqKYFFhYE7LuWBeUHNEATsBHk3vc7Qgs19PqZT7EDu
 # [pruned 2026-12-03] dL5ZEPBbXFcCisJaR2KayVZ8EqkQUK1Tbv1F71qJFfm
 # [pruned 2026-12-03] vDhqZBdYDYRXYRzr8jUx5YA3w7gM1yjwSLtgQxABvQ8
+
+# pumpdata.fun followable wallets
+2AqFJzcgSMQ9v7Vwh4yE7Vux8brcrjus1eg4K1zM2zUd
+2EYVKHYQKC7goT3eB3iCYPp8gKsPVj6QMyUzy1oQay6a
+2NoNSAa4F9Srj3M6myFtKTk9VWrYqyHBMbCwwepfYmwi
+2oE5mVjik6tVb29vRPwuR3zxVysLLY1xT5ibibJSN86G
+2p2mgFLmzN82sShZeAaBGmj9zFpam4xu8g4g3wqx2ks6
+2pidmg2QDs8j98W4ZZrPNgTiMdzbqmRxtFLjbkX2i6ic
+2wHHnAmdhFaAAsayWAeqKe3snK3KkbRQkRgLwTtz7iCi
+3YRjC25tuP7K8Pg1PQiC2xpdmgiAi8p4pGko9mgpLuFH
+49LsvaMuS4mbaKRDTr7hWfaFzUR9DRXhegDhLCTDqkdg
+4SbDMrX8Zfj7qZtRKTBSQEavPkc7BP1kiJfT2f3dn8RL
+4UwK5AE6Djdf3MfwtPGE8pFYD47MhU9fiStDVmSHJVMB
+5d3jQcuUvsuHyZkhdp78FFqc7WogrzZpTtec1X9VNkuE
+6vbrTLsWy76TxDQAUKLqZrPohQuq6EVaJgfGzR82paFa
+777NtBUTG9tVu8Zp1YuuF3T2Hxi9cJzbbG67cHWi1aZ5
+7TNYdvwDzuRKvquzn24grcGwvrtpsYK58GAWdRBnm3UT
+7aMgK5L4qEQ8Nyv6ZzhZi2B82NSSRnwb2NGJnNagA46D
+9FNz4MjPUmnJqTf6yEDbL1D4SsHVh7uA8zRHhR5K138r
+A8H8D8WegN7MgMdRAVYWU2uAcSTfZaC3c6pyLDF8CFXv
+AURAEDwoBtWnqkzUfGQ2CVF53BFU5NoTCt5MeL4C1wPu
+AmNMqM5VbPwtG14gLBdtrqZpQrhSzavLkQPufS8CQ7LB
+AosepN8EQoch2n3tv3UJ8n2ENy1sFqAikHWXKK4Mcjwr
+BRjVGhFnXZ7wKcvgHa35hJuzGi8eTmHWcouhfZQKuJZg
+BUEyvkiKDTrVt3Uv129HK5Yjba2iQ5fFPJTRNZaEkuHf
+BoyLcEmBmAb82tnrGsbkFPsyrh51CtgV1tPZ9zCt1Z5U
+CUHBzSPSaNS3tArEtM3maSV6pNdJhHJFYZpurPPK9P7H
+CUurDcXm5UNhcqpV5291HiGG2fNN4WAkA1m9NRKsqUd8
+CvigqGTgZ837hMSG6vSgE2NnBQEeEXdKQ2p5p4tn4Y8Z
+DAEdBmTPEKM6xkwfzC3d411QUe6coKpkND6UURa4CvHC
+DfMxre4cKmvogbLrPigxmibVTTQDuzjdXojWzjCXXhzj
+Di75xbVUg3u1qcmZci3NcZ8rjFMj7tsnYEoFdEMjS4ow
+DsqRyTUh1R37asYcVf1KdX4CNnz5DKEFmnXvgT4NfTPE
+EFmDSnRbFCHkUz3z9vVMahma725xe8zXoT1ru7ymwAgz
+EqEdxrpkb2X85xzhMgbMSQeomzTo4La9N1KvJfvCRafk
+G9VPG4XvHheUUbzPexNzx9Yyx97ii53WYb89PvdM2qQk
+GM7Hrz2bDq33ezMtL6KGidSWZXMWgZ6qBuugkb5H8NvN
+GeBJSHK4WsGrz2HRvTbqvWGx4JRMpHfJG2ikzrYBDuwR
+GunE1qjtnATwbLJ7bBBddB39ZdpiMtDULrEXavyHDYfL
+H3A2ypaux3aqbLiXSYAJH8BrQtzEijYvAdxgrAab8wBh
+HmUt3Jn46j7c7ANdURmEyjSRj8i3Em6MhjQUi37PZ219
+LuitxHPxN8UU78q5Fp6VjotgtYKAGJNviS2gb2TSt5T
+LuitxRGMJErT1N5JDArXVuxtsomBUsLZHf9Yf1TVBBn
+S2XVoysKgsZ8ZPaUApxMCdYMjW2SFt8MjLCPwghb5VT
+cATq48AALCiD2hECKZDgKHp3VoSHbXc4aDxSzgQLbc3
+fNrJmJ1aQMx1vgnGwJcLWkUCBrDy7GF7ZpVqiXuRFrJ
+i5t7PczfEQWvsnpMa5bSiSQLFGz8u6CRmcmPWtQ4RRN
+
+# ===== AUTO-UPDATED by bot @ 2026-12-03T22:42:59 =====
+# 97 new proven wallets (API/history/learned); curated entries above preserved.
+# [filtered: nonpositive modeled net excluding best, 14 trades] 2SssDAZBovyY7bnTYH2wFLDL2tpAvQBpAcEywUfbE8GN
+# [filtered: nonpositive modeled net excluding best, 23 trades] 33J5VtscmqQW1PPifj32NPT2wUHdCUJpV5infbVYhqNi
+# [filtered: nonpositive modeled net excluding best, 9 trades] 38vkFojBkTtYgNUVRWvEXythnAVbXDW62aAhMYqkZVcX
+# [filtered: nonpositive modeled net excluding best, 12 trades] 3AiJimn3QrP8aduSyt1jj6LZVhxipk2qNKvpLeEYzVWN
+# [filtered: nonpositive modeled net excluding best, 48 trades] 3P5q8fvzse4p7h5kfqmfR5pcSDDLYKELMHH1AnEcVNJ2
+# [filtered: nonpositive modeled net excluding best, 21 trades] 3ZDyve3iz8g7aqH5WFdBQU2mFc9STiECbhisQ97c7r6P
+# [filtered: nonpositive modeled net excluding best, 11 trades] 3c5n4H5CDKYwhtnGXiAd7Qu4byvTmZZqMwfJMsxzfW4s
+# [filtered: nonpositive modeled net excluding best, 8 trades] 3mMtwdP2Whro7tLVdEapQFTQvYJzAHtkFvRP7dehsPnn
+# [filtered: nonpositive modeled net excluding best, 24 trades] 3x4XaBNqA6Nm4uva21Lnx31yt5mi756hScX1NpprqeJ7
+# [filtered: nonpositive modeled net excluding best, 28 trades] 3yCqEtoLEFGLGMmF5fQvQAVTSPmcNRzG2zZhSDfXYC2E
+# [filtered: nonpositive modeled net excluding best, 11 trades] 48qfi4x1ZaMVNhSj4XCRM8HFQymHpEH2CU8DaxmH2ydf
+# [filtered: nonpositive modeled net excluding best, 11 trades] 4GhFWYmNjjFjzpzbBBgDkTEc63RP2wCpScZzN2xEEQwp
+# [filtered: nonpositive modeled net excluding best, 8 trades] 4Vbys56axLnDom3oUtT1ZSZgAM5huwCJYcHXSmFKSRth
+# [filtered: nonpositive modeled net excluding best, 27 trades] 4XToh8WKy9Qj2pKqrV667cRibs1VbEjrrQH1jP2VgyBA
+# [filtered: nonpositive modeled net excluding best, 14 trades] 4Z5iHjNGmjFZypELxxeXPjqBLLCr3d2GUxbv4u4a7T1E
+# [filtered: nonpositive modeled net excluding best, 27 trades] 56Dee26nh9Uh6kn6S7Pz1qd3GtPGR7snh8VJXsEjBwz9
+# [filtered: nonpositive modeled net excluding best, 20 trades] 5GogMT9rwxkBonTKeCWxcqpnF9bkT6RkJg1B8yYC8xZ3
+# [filtered: nonpositive modeled net excluding best, 26 trades] 5UwmXspLVnWgo7gr66XRwgBU8SAqZ87r8wN2Cnpoz5KK
+# [filtered: nonpositive modeled net excluding best, 19 trades] 5mye48egQn1bdazikc3dhWxoNKh6d3TqwYu9t6aUuVqh
+# [filtered: nonpositive modeled net excluding best, 64 trades] 61mzXSSzh8io33Jzfdk6M35vwQ23tYrkFHicMpzPhMoS
+# [filtered: nonpositive modeled net excluding best, 26 trades] 6VxW3JxEaEKWAc7Pka31oqapMRfCT2i6m1xMoGspG4x4
+# [filtered: nonpositive modeled net excluding best, 27 trades] 7BjZdCcUpBRzEjkrLramz5v9gZ46eWjjsvfDmMd7n7ku
+# [filtered: nonpositive modeled net excluding best, 17 trades] 7MJySxGhnVCU375vCGPwJKHEb741WB8K3AJuhatBAZAP
+# [filtered: nonpositive modeled net excluding best, 6 trades] 7SPPPD4cJjL5sJUSkN9LEwXpdXkvgptw4M6QU3Lzqbj1
+# [filtered: nonpositive modeled net excluding best, 5 trades] 7kdq5BY3KBsN4WSyTZ3GZevpsYrsGYX5dhWZgaNaPYo6
+# [filtered: nonpositive modeled net excluding best, 32 trades] 7nVLL74M95ZxdgktDJSD5EYvAh879fTRUDC1HrUCNPHU
+# [filtered: nonpositive modeled net excluding best, 98 trades] 7q62PPf2EDs7MXQJtoofZmep3coEaz7MHD5yHZ5zabcJ
+# [filtered: nonpositive modeled net excluding best, 37 trades] 8BNzMnM8C5zooNV1gkZA52kuGLbrZr6ERnyqZNeosTx9
+# [filtered: nonpositive modeled net excluding best, 27 trades] 8LVxSAs4oAZ1Ec2t4Yt7LsTu6cAGvrYWG8oPHkJaTuGZ
+# [filtered: nonpositive modeled net excluding best, 9 trades] 8WgdSjeLEcyNMjtTJhJVmjrNFDcfcwfyGBR7P5uqTmGL
+# [filtered: nonpositive modeled net excluding best, 48 trades] 8d1auPBwfRSSzHN5oE1d5dxqUVvs4CWEZAWKPHVfUPrf
+# [filtered: nonpositive modeled net excluding best, 14 trades] 8yYMhuYo1LzgCmeeg3vRkhRtJ8xFC7v7S4ufABtQXjS3
+# [filtered: nonpositive modeled net excluding best, 11 trades] 9Ff8211vjv1uaZjuhNFiitudG7FpWkveLpMM5QqmRdjw
+# [filtered: nonpositive modeled net excluding best, 20 trades] 9NjaKW1jcmaRCPt2LdmkSFMQmVncgonyDqgba2XeiEFw
+# [filtered: nonpositive modeled net excluding best, 13 trades] 9j36oajcCYi7a9QMrFR2oXZsqgHGWi6Ltz6xS7miKHeJ
+# [filtered: nonpositive modeled net excluding best, 13 trades] 9wU2T4Lc8uYYJjAia9KAJkNx5xBz7iSCyGufKWBuJT2o
+# [filtered: nonpositive modeled net excluding best, 58 trades] A4VVq4aezG3nHZYC6eFT9nC7YGNuG7ce6UobZMT2d7Yu
+# [filtered: nonpositive modeled net excluding best, 7 trades] AHwJSnFNUiAU9FfT5ewW2osqMo938WtL7KhfsJyfpaN2
+# [filtered: nonpositive modeled net excluding best, 9 trades] AMX5CA55FRQt5x7b8eF2tv72exFpawMCSMVmfxy4B4tr
+# [filtered: nonpositive modeled net excluding best, 43 trades] AoZMDSPABYhfwdpTcPxid5Q88G6RTxyQURM1VLrmCRac
+# [filtered: nonpositive modeled net excluding best, 16 trades] AqpzU123S7MSsee1cB6jrYY66v9cDtgriUeAeoTkZiuS
+# [filtered: nonpositive modeled net excluding best, 16 trades] As5VLU1UAHVAN6RXjVLQmHNh8h4ChaafXiinR5HvtfBK
+# [filtered: nonpositive modeled net excluding best, 19 trades] B6vzRB1FWuS5vJ1ssii16z5EQY7ik9KPbh4nZEYqETnL
+# [filtered: nonpositive modeled net excluding best, 6 trades] BE57Pj4eVgsf5UY7kze4Zdh1Xi74yMWYxvaJK4BrnY6Q
+# [filtered: nonpositive modeled net excluding best, 12 trades] BGiDvRtv6crgrxmcJuJ5xD6imHU31a1bhN6i1ZcRDNwq
+# [filtered: nonpositive modeled net excluding best, 26 trades] BSBGi2Bny4Nd4NNK3RTLFjrJ572hhUiewPSpsTnCePwg
+# [filtered: nonpositive modeled net excluding best, 37 trades] BW9JBtS9TqamtxT6t1DkUdvs4Mxp6beS9XZrVRajWqqt
+# [filtered: nonpositive modeled net excluding best, 87 trades] BXNxAhNHgrMXHuu1GcchsNxgDQquY85pCqW9ry9gmPro
+# [filtered: nonpositive modeled net excluding best, 27 trades] BaAyxedGtC5qKRpKbhnP5d2Eh4ymCAXN5FNTq56713VG
+# [filtered: nonpositive modeled net excluding best, 34 trades] BpDdCXrrYMPErF8rg1B8DTkC7ELe8Qs9bmRsQHDJgyjG
+# [filtered: nonpositive modeled net excluding best, 19 trades] C4DGHKBfE3KZMKaJxZxxQWyM1ALynDHcq9BJFVHAgyUV
+# [filtered: nonpositive modeled net excluding best, 60 trades] C8rTY9vuRv76MnPAprhs61n132EuAUPbxNckYytgfNia
+# [filtered: nonpositive modeled net excluding best, 5 trades] CJhVTB8sbguHxxQn3jcyhXCXGDXs3PZDUkxfPrsUsNUR
+# [filtered: nonpositive modeled net excluding best, 9 trades] CgTW5d6FAK5mHpdaWguTLzFWi3KWx3LpDxAT7rgfMSmX
+# [filtered: nonpositive modeled net excluding best, 54 trades] CnQJkNpNoTqZ2XN5nQLsDfoTnXU7nggx48yD4zPYCRqN
+# [filtered: nonpositive modeled net excluding best, 13 trades] CtmPbUyeAbZUQ3xoZwMs21sPA14mbJBKYGrw6B428hM9
+# [filtered: nonpositive modeled net excluding best, 74 trades] D6aQMpj2VWWikmxPyAyGFdX7xmrBrz4EfSVdJ5JimXpQ
+# [filtered: nonpositive modeled net excluding best, 12 trades] DNEQN8KTW3LWvmNEbZcTdFt9RuW5LYunt6nB4qeNY6Ft
+# [filtered: nonpositive modeled net excluding best, 12 trades] Dt5vfRwh5WBJZT5qNbB5aKbSQMaMhowQbrTstVrhyc6y
+# [filtered: nonpositive modeled net excluding best, 9 trades] DxgkWcGRH5LPzNcBHCCWNLGMQR6UbGcMhNoKTRvAWtaD
+# [filtered: nonpositive modeled net excluding best, 50 trades] Dz5vVmADBBkhfiPC8kqNTA4zMmz9C25o4CzHMWZ1b6h4
+# [filtered: nonpositive modeled net excluding best, 52 trades] E1Wgab1baa7V9mcUjotvmpoB9FuFtCYZpNfAR7H7Rf3E
+# [filtered: nonpositive modeled net excluding best, 5 trades] E35TwQrVVd17MQU8z9cYS7UqNBycD87QBaai4ALpiBkn
+# [filtered: nonpositive modeled net excluding best, 23 trades] EDVyURqSXMvQMfcgnFjXgQa8opjgb5ZsxLgHwQJeHHoR
+# [filtered: nonpositive modeled net excluding best, 22 trades] EJQnyLEdMmAv4673xiJYnG61154nmBCc2vDPaNayXEiE
+# [filtered: nonpositive modeled net excluding best, 9 trades] EZbw9MrMwGKE3PCYDos7Y7cQsaqoRAby9i18MjGjzxMk
+# [filtered: nonpositive modeled net excluding best, 8 trades] EeTFnemFNVdAuKbWDAm5yUnEyuTUmiGeVxQFzdN3ST9B
+# [filtered: nonpositive modeled net excluding best, 17 trades] EnLupX17trEyXaGPg773KVncTpvzbg8AHygdX1Uu6Drn
+# [filtered: nonpositive modeled net excluding best, 19 trades] EudQkkjxabspD7cPbGgcSAm2vSUuVkgkYstr9MJ2dpea
+# [filtered: nonpositive modeled net excluding best, 14 trades] EvH7AnahCk6vTqFVbcjdgvpmv1BaFm2pZjxgYBGJDg6m
+# [filtered: nonpositive modeled net excluding best, 7 trades] F4KXjVi5jjktDqEtjVa7cDNHAa5khVnSsPJmg1os2FUB
+# [filtered: nonpositive modeled net excluding best, 10 trades] FDaJXGuGe8WBjKF6AaX7RwmKT5aNq1e1AdQys63ECokG
+# [filtered: nonpositive modeled net excluding best, 37 trades] FUoW6eHmQ7S4bwp8CF8VzCyBEaEh6VDVzFgwG9kFL1ag
+# [filtered: nonpositive modeled net excluding best, 7 trades] Fz1eBAo3MFkFFDgryUmid9BuMfsSgxZie1kAtjmfuEPg
+# [filtered: nonpositive modeled net excluding best, 8 trades] G8pBp71u7mYAJbUXuAZR68eqQkrWDBiVzDWknCadoeMW
+# [filtered: nonpositive modeled net excluding best, 71 trades] GGMASpvH3yiBPNooLd5LTnt7YFRTBpQKV3aggyxKKAjy
+# [filtered: nonpositive modeled net excluding best, 10 trades] GLeBhU2TxV9PwUrhC7gXr1g4bCQT9KpVT3qvxssqmLX1
+# [filtered: nonpositive modeled net excluding best, 5 trades] GN4C8UMsf3SkWNGixcu6oaFh9r3e3zXf3UQgbWbMVUCg
+# [filtered: nonpositive modeled net excluding best, 10 trades] GTsBEwxgYF45GhLovbAerhHcxUCL2bTLGtXmEBpB2Rhm
+# [filtered: nonpositive modeled net excluding best, 5 trades] GqW8p93iRqNbTjV7zi83XFgRmDRJxJB7cP4ZspxBBS1u
+# [filtered: nonpositive modeled net excluding best, 36 trades] GrnWLz5kuo7eyndxfzsKd6ndokqtN6eG6EEv6URRVkBv
+# [filtered: nonpositive modeled net excluding best, 11 trades] GwHCE3M76eApBU63K9C2NNXHhnor6WN7oF9nsFg2kovR
+# [filtered: nonpositive modeled net excluding best, 6 trades] HFSJaD3zzDXGq9No8nKq3pLCEQfTw21kDdoN79y9apjK
+# [filtered: nonpositive modeled net excluding best, 6 trades] HUVX2d1osfUzuBPXrnLpAdRQTNguCaUviU8A5h55JD4j
+# [filtered: nonpositive modeled net excluding best, 26 trades] HbWywNKMNMQ76iQvn9RE12SPyTnyKVr7gpM6nVFcGwt9
+# [filtered: nonpositive modeled net excluding best, 12 trades] Hd1XkX34D2Emuy6ef248bkG7w9KmtHQRp39EPYwgpmGb
+# [filtered: nonpositive modeled net excluding best, 18 trades] HgFN8JYfzkigZtvpLqJuvBrFiC4uzZ9pYhrxvXcu8bDG
+# [filtered: nonpositive modeled net excluding best, 10 trades] HkXEQWdncG9mRHroM221aan1rZhxs7adZbkgMZNvRJxN
+# [filtered: nonpositive modeled net excluding best, 10 trades] KKKK7FoYv1PWnaJNJCP25GaGasVTGe2yGAkNnUFCeFc
+# [filtered: nonpositive modeled net excluding best, 24 trades] SmsA6Whq5iQ6n6wk4srD7HcMWwcADRh5R7mpwub2w4i
+# [filtered: nonpositive modeled net excluding best, 23 trades] TwxgKbsGWMQVj6sjK2FrXrvB8XqSanH4urggbgqZgkz
+# [filtered: nonpositive modeled net excluding best, 20 trades] eUvtNAdFiTm7aLamVMp4pBPRPtxGEabW8Gw63NxKqdE
+# [filtered: nonpositive modeled net excluding best, 45 trades] i7ueRMbW19o9QjYtjJcD6bAxgMcxJEaSbU5mFCzXwAZ
+# [filtered: nonpositive modeled net excluding best, 17 trades] nya666pQkP3PzWxi7JngU3rRMHuc7zbLK8c8wxQ4qpT
+# [filtered: nonpositive modeled net excluding best, 55 trades] tAgr7SMhz6cQDBGfAuonK8NtgxdwYENMTFrRTVycL6Z
+# [filtered: nonpositive modeled net excluding best, 12 trades] vDhqZBdYDYRXYRzr8jUx5YA3w7gM1yjwSLtgQxABvQ8
+# [filtered: nonpositive modeled net excluding best, 31 trades] vi7yh8ft2vnnsxGBvrBs3VP4SptZhH5oPURmdLdXdeD
+
+# ===== AUTO-UPDATED by bot @ 2026-12-03T22:51:59 =====
+# 13 new proven wallets (API/history/learned); curated entries above preserved.
+# [filtered: nonpositive modeled net excluding best, 109 trades] 13XfHNQTeQ4yMkk7SX5rWTdfW8PDkYCB7hgkGCxJrZ8N
+# [filtered: nonpositive modeled net excluding best, 19 trades] 3EGagNDyXFCJaK2NxNuHJjXercCGqZJVuTdr4RU5GyST
+# [filtered: nonpositive modeled net excluding best, 19 trades] 51bfGhaHpATmf5VNUvMxgiRAuvG9puzP5ztrBRwM34wk
+# [filtered: nonpositive modeled net excluding best, 20 trades] 596JhGrhtFFei8e9e15Ln9j3Sfz9yLR1xkhfm16PWH29
+# [filtered: nonpositive modeled net excluding best, 24 trades] 5BoX6D3a5JcTXp7rNxZ56tctxVkm76KUiJhYeu6ZdDnq
+# [filtered: nonpositive modeled net excluding best, 5 trades] 5GdhWwxC4kVnPCcDPJckFm6RV8z8RyWK4Lt2GWJsrZAh
+# [filtered: nonpositive modeled net excluding best, 13 trades] 7NDrYnFbsjYoKysQYmUjzPWARNvrmx8H1ii3kBBdrSYR
+# [filtered: nonpositive modeled net excluding best, 9 trades] 7mTkFp4fzrUc6xgXPyPVJLBE4Nep2oB4QxKyzF92G6rY
+# [filtered: nonpositive modeled net excluding best, 17 trades] 8kcYgz465rTtB8WRC9eNQhYsMQFpLAm4N17ZB3Tdcck8
+# [filtered: nonpositive modeled net excluding best, 14 trades] BCE2FDphmq4mbXULPqM8LoWin1UqhJiUCsm9VqtWz5dM
+# [filtered: nonpositive modeled net excluding best, 6 trades] CUSscHS5Hu4m2PC5R7bxJgW99KPPNDxoSsTiQHRY3fVR
+# [filtered: nonpositive modeled net excluding best, 5 trades] EtEv3cJ93kfVF9xJ2ftkVNd2mxedb6uSHpcJd9jtUDya
+# [filtered: nonpositive modeled net excluding best, 12 trades] NkqKYFFhYE7LuWBeUHNEATsBHk3vc7Qgs19PqZT7EDu
+
+# ===== AUTO-UPDATED by bot @ 2026-12-03T22:57:52 =====
+# 18 new proven wallets (API/history/learned); curated entries above preserved.
+# [filtered: nonpositive modeled net excluding best, 10 trades] 2wfmfKmSGjfCPUgsELfcxKTSGvJqa11Wat9usDuYAuSW
+# [filtered: nonpositive modeled net excluding best, 9 trades] 32QzQCMWDEw6ZKEAEb5Jpp8gkwnxPZUCYNLWuFc7bBcm
+# [filtered: nonpositive modeled net excluding best, 43 trades] 35MRFoiAwa2ANERJxnqCTRopzukQDT3S4HqpJBeb8fnk
+# [filtered: nonpositive modeled net excluding best, 25 trades] 3fMcBATKhcYZnsKbYRT9mdheQVsZ526tQRMxeKvn1ZxM
+# [filtered: nonpositive modeled net excluding best, 19 trades] 4kmdaf7dpgPR1qegScCbKKBkjdo3XqusB213MhVbqdk7
+# [filtered: nonpositive modeled net excluding best, 18 trades] 5pq89mksMrxZNBZKQxDDVGJeYMdVhN2fBf6mvC1fbLRY
+# [filtered: nonpositive modeled net excluding best, 11 trades] 7FVfSdnR9VPGjMtmBP1Hz9C2DFTpoNX8gVVRmnimnGt9
+# [filtered: nonpositive modeled net excluding best, 9 trades] 8D2teNQpbrZFJhZFkrwCraFUxcMVLYvTErjM5g89nNKn
+# [filtered: nonpositive modeled net excluding best, 6 trades] A2DaAQbAHTQ6u7jypb3XzvTjQv15xHjNSSjtTRnibMtb
+# [filtered: nonpositive modeled net excluding best, 31 trades] AoitFUatYHUBZQi7fHZMjRVrhep6TPuoxP4t28ye2vUN
+# [filtered: nonpositive modeled net excluding best, 5 trades] BAPxfeE9GmiWfiGpcoJpRZsa7EJw6s8bnaoTgzuNG2S
+# [filtered: nonpositive modeled net excluding best, 9 trades] Bck177UnqnApbgVGrmqysFb7qWLp7N3QahJvUMpXqsDC
+# [filtered: nonpositive modeled net excluding best, 11 trades] BwRFiVBHPmgLikYF9Vvz3Vmc7rcaX642qr1ftTKxx3Lc
+# [filtered: nonpositive modeled net excluding best, 5 trades] DcUGxsgsfUHiwBYHM8hTadABkmNBLZBmbH569fdxjYqu
+# [filtered: nonpositive modeled net excluding best, 10 trades] EUiwrgJYSXqB46amFtEwJRV9pcByNViKnABn3k94vcf
+# [filtered: nonpositive modeled net excluding best, 23 trades] Em8J3gBWapfVBGVhVipwQnLrqCvnWBnLajw6XFsFECPF
+# [filtered: nonpositive modeled net excluding best, 34 trades] JDcBUPQwHMXwv8ouH8kAhsbssmXZJJymMEvAGpCsBVLP
+# [filtered: nonpositive modeled net excluding best, 43 trades] STorreSu8X6yPLmiEScNHSGDinqV7j84hWjmvH9SPwk
+
+# pumpdata.fun followable wallets
+2i7T9Sj97FoacHmigs9EfTKjc6dw4fU1kW1xtDSTumm4
+5vg7he5HibvsAW86wfiuP6jw7VwKmUAnP6P93mVCdpJu
+9dJKzPJQVoSLQ3ujdzUpUw3o2Ef2kTJLTgbLWnCMMD3i
+CtPxvpWo1pk7HtL6KwpCLMMdsXHC6fdqAN1bPiracaQq
+EBVyC1VakvQvWs1bPoSstS9AHhPux4tmB8yRpuSeuNfQ
+GnjUARqXzrCecVG6fwZ3bc322TZN435tR8Erjz4oKDM7
+SAALE2x3sn51EyahJyqD6913L3GqHZdZo3egUdMayQp

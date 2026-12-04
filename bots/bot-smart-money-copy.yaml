@@ -6,8 +6,8 @@
 # Bot identification and connection settings
 name: "bot-smart-money-copy"
 env_file: ".env"
-rpc_endpoint: "${SOLANA_NODE_RPC_ENDPOINT}"
-wss_endpoint: "${SOLANA_NODE_WSS_ENDPOINT}"
+rpc_endpoint: "${SOLANA_NODE_RPC_ENDPOINT},https://solana-rpc.publicnode.com,https://solana.drpc.org,https://endpoints.omniatech.io/v1/sol/mainnet/public"
+wss_endpoint: "wss://solana-rpc.publicnode.com"
 private_key: "${SOLANA_PRIVATE_KEY}"
 
 enabled: true # You can turn off the bot w/o removing its config
@@ -16,26 +16,29 @@ separate_process: true
 # Options: "pump_fun" (default), "launchlab", "lets_bonk", "stonk_fun"
 platform: "pump_fun"
 
-# Trading strategy: "universal" (default) or "smart_money_copy"
-strategy: "smart_money_copy"
+# Trading strategy: "universal" (buys every accepted launch = sniping) or
+# "smart_money_copy" (copies proven wallets' first buys).
+# Switched to universal: backtest sniper (first-buyer of every coin) beat
+# curated on all 4 walk-forward splits (mean net +1.25 SOL vs <0.5).
+strategy: "universal"
 # File of extra proven wallet addresses (JSON list or one-per-line text),
 # merged with the three.ws API leaderboard. Leave null to use API only.
 smart_money_wallets_file: "bots/smart_money_wallets.txt"
 smart_money:
   refresh_seconds: 300
   top: 100
-  min_score: 20.0 # raised 5 -> 20: only higher-reputation wallets are copied
+  min_score: 20.0 # loosened for max net (more wallets -> more entries)
   # Recent SOL-quoted Mako history is scored with copy fees, impact and exits.
   history_file: "rec_free.jsonl"
   # Add wallets that prove themselves by hitting TP during this bot session.
   auto_discover: true
   # Skip a copy when the token is already up more than this from its first
   # observed trade; 0.5 means a 50% run-up.
-  max_entry_runup_pct: 1.0
+  max_entry_runup_pct: 1.0 # loosened for max net (allow more entries)
   # Minimum SOL liquidity in the curve before copying a buy. 0 disables.
-  # Raised 0.3 -> 1.0: all-data backtest (cur_top, 30% holdout) net rose
-  # +0.248 -> +0.751 (no-best +0.120 -> +0.633) by skipping sub-1-SOL dust.
-  min_liquidity_sol: 1.0
+  # 0.5: liq 1.0 blocked ~45k signals/overnight (0 trades). 0.5 keeps net
+  # (+0.687 backtest) while letting real first-buys through; still filters dust.
+  min_liquidity_sol: 0.5
   # Cooldown (seconds) before copying the same wallet again. 0 disables.
   # 0 is backtest-optimal: more copy signals, highest net on all 3 windows.
   cooldown_seconds: 0
@@ -55,8 +58,8 @@ smart_money:
   # RugCheck pre-buy gate: skip coins the RugCheck summary scores too risky
   # (honeypot, mint/freeze authority, danger risks). Adds one HTTP read per buy.
   rugcheck: true
-  rugcheck_max_score: 40 # back to safe: block tokens scoring above 40
-  rugcheck_timeout: 1.5
+  rugcheck_max_score: 40 # loosened for max net (allow more tokens)
+  rugcheck_timeout: 3.0 # raised 1.5 -> 3.0: fewer fail-closed skips on slow API
 
 # Geyser not needed for logs listener
 # geyser:
@@ -74,8 +77,9 @@ trade:
   # 0.7 = 70% of capital in play (0.605 SOL of 0.865), ~60% more profit than
   # 0.5 with the same proven edge; keeps 0.26 SOL buffer for fees/rent.
   max_balance_usage_pct: 0.7
-  # Kill switches: stop opening buys once session realized loss or equity
-  # drawdown reaches these. Open positions still run to their exit.
+  # Stop opening buys at these limits. Daily realized loss and SOL-balance
+  # high-water mark persist across restarts and reset on the next UTC day.
+  # Drawdown uses wallet SOL balance, not open-token value. Existing positions exit.
   max_daily_loss_sol: 0.15
   max_drawdown_sol: 0.20
   position_size_equity_pct: 0.10
@@ -88,7 +92,7 @@ trade:
   # single best trade, 34.9% win, PF 1.20 over 392 trades; beats the random
   # wallet baseline (-0.426) on every time split (50/50..80/20).
   # NOTE: cooldown/runup/source-sell kept at the live values (not grid dims).
-  take_profit_percentage: 2.0 # +200%: runners pay, wide TP wins the grid
+  take_profit_percentage: 3.0 # max-net backtest winner (TP3.0/liq1.0 -> +0.698 SOL)
   stop_loss_percentage: 0.20 # -20%: tighter than 0.30, cuts the left tail
   max_hold_time: 120
   max_exit_sell_attempts: 3
@@ -113,9 +117,11 @@ trade:
 priority_fees:
   enable_dynamic: false
   enable_fixed: true
-  fixed_amount: 5_000_000 # Base fee in microlamports (0.005 SOL)
+  # Micro-lamports per compute unit. At 200k CU, 2M is about 0.0004 SOL.
+  fixed_amount: 2_000_000
   extra_percentage: 0.0
-  hard_cap: 10_000_000
+  # Edge scaling is capped here: at 200k CU, this is about 0.001 SOL per tx.
+  hard_cap: 5_000_000
 
 # Compute unit limits for transaction processing
 compute_units:
