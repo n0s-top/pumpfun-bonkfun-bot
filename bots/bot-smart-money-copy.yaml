@@ -10,7 +10,7 @@ rpc_endpoint: "${SOLANA_NODE_RPC_ENDPOINT},https://solana-rpc.publicnode.com,htt
 wss_endpoint: "wss://solana-rpc.publicnode.com"
 private_key: "${SOLANA_PRIVATE_KEY}"
 
-enabled: true # You can turn off the bot w/o removing its config
+enabled: false # You can turn off the bot w/o removing its config
 separate_process: true
 
 # Options: "pump_fun" (default), "launchlab", "lets_bonk", "stonk_fun"
@@ -18,8 +18,8 @@ platform: "pump_fun"
 
 # Trading strategy: "universal" (buys every accepted launch = sniping) or
 # "smart_money_copy" (copies proven wallets' first buys).
-# Switched to universal: backtest sniper (first-buyer of every coin) beat
-# curated on all 4 walk-forward splits (mean net +1.25 SOL vs <0.5).
+# Universal is the active entry mode. Recent cost-sensitive walk-forward
+# results did not establish a reliable edge; keep size and risk limits small.
 strategy: "universal"
 # File of extra proven wallet addresses (JSON list or one-per-line text),
 # merged with the three.ws API leaderboard. Leave null to use API only.
@@ -27,20 +27,18 @@ smart_money_wallets_file: "bots/smart_money_wallets.txt"
 smart_money:
   refresh_seconds: 300
   top: 100
-  min_score: 20.0 # loosened for max net (more wallets -> more entries)
+  min_score: 20.0
   # Recent SOL-quoted Mako history is scored with copy fees, impact and exits.
   history_file: "rec_free.jsonl"
   # Add wallets that prove themselves by hitting TP during this bot session.
   auto_discover: true
   # Skip a copy when the token is already up more than this from its first
   # observed trade; 0.5 means a 50% run-up.
-  max_entry_runup_pct: 1.0 # loosened for max net (allow more entries)
+  max_entry_runup_pct: 1.0
   # Minimum SOL liquidity in the curve before copying a buy. 0 disables.
-  # 0.5: liq 1.0 blocked ~45k signals/overnight (0 trades). 0.5 keeps net
-  # (+0.687 backtest) while letting real first-buys through; still filters dust.
+  # Minimum curve liquidity in SOL; 0 disables the gate.
   min_liquidity_sol: 0.5
   # Cooldown (seconds) before copying the same wallet again. 0 disables.
-  # 0 is backtest-optimal: more copy signals, highest net on all 3 windows.
   cooldown_seconds: 0
   # Scale buy amount by wallet score (1.0 at score 100, clamped [0.5, 1.5]).
   wallet_score_multiplier: true
@@ -58,8 +56,8 @@ smart_money:
   # RugCheck pre-buy gate: skip coins the RugCheck summary scores too risky
   # (honeypot, mint/freeze authority, danger risks). Adds one HTTP read per buy.
   rugcheck: true
-  rugcheck_max_score: 40 # loosened for max net (allow more tokens)
-  rugcheck_timeout: 3.0 # raised 1.5 -> 3.0: fewer fail-closed skips on slow API
+  rugcheck_max_score: 40
+  rugcheck_timeout: 3.0
 
 # Geyser not needed for logs listener
 # geyser:
@@ -74,8 +72,7 @@ trade:
   sell_slippage: 0.3
   # Deploy at most this fraction of the wallet's initial SOL; new copy buys
   # stop once the balance falls below the rest (open positions still sell).
-  # 0.7 = 70% of capital in play (0.605 SOL of 0.865), ~60% more profit than
-  # 0.5 with the same proven edge; keeps 0.26 SOL buffer for fees/rent.
+  # Keep the remaining balance available for fees, rent and unexpected costs.
   max_balance_usage_pct: 0.7
   # Stop opening buys at these limits. Daily realized loss and SOL-balance
   # high-water mark persist across restarts and reset on the next UTC day.
@@ -86,19 +83,14 @@ trade:
 
   # Exit strategy configuration (TP / SL / hold-time cap)
   exit_strategy: "tp_sl"
-  # WINNER of the all-data backtest (tools/backtest_all.py, 2.29M deduped
-  # trades, 33.6k mints, 2026-12-02->03, full fee+tip+slippage+impact model,
-  # 30% out-of-sample holdout): +0.640 SOL net, +0.494 after removing the
-  # single best trade, 34.9% win, PF 1.20 over 392 trades; beats the random
-  # wallet baseline (-0.426) on every time split (50/50..80/20).
-  # NOTE: cooldown/runup/source-sell kept at the live values (not grid dims).
-  take_profit_percentage: 3.0 # max-net backtest winner (TP3.0/liq1.0 -> +0.698 SOL)
-  stop_loss_percentage: 0.20 # -20%: tighter than 0.30, cuts the left tail
+  # Current settings retained pending a larger, execution-calibrated sample.
+  take_profit_percentage: 3.0
+  stop_loss_percentage: 0.20
   max_hold_time: 120
   max_exit_sell_attempts: 3
-  trailing_stop_percentage: 0.20 # 20% trail locks in the wide-TP runners
-  breakeven_after_percentage: null # winner ran without breakeven
-  max_open_positions: 16 # backtest winner; 16*0.02=0.32 SOL < 0.7 cap
+  trailing_stop_percentage: 0.20
+  breakeven_after_percentage: null
+  max_open_positions: 16
   # Listener marks are event-driven; this is the RPC fallback for a quiet coin.
   price_check_interval: 2
 

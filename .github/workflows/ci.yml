@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install uv
+        run: pip install --upgrade uv
+
+      - name: Set up Python
+        run: uv python install 3.11
+
+      - name: Sync (frozen lockfile)
+        run: uv sync --frozen
+
+      - name: Dependency check (lockfile matches pyproject)
+        run: uv lock --check
+
+      - name: Regression tests (offline verifiers)
+        run: uv run python tests/regression/run_all.py
+
+      - name: Lint and format the files this change touched
+        run: |
+          base="${{ github.event.pull_request.base.sha || github.event.before }}"
+          if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ]; then
+            base="HEAD~1"
+          fi
+          added=$(git diff --name-only --diff-filter=A "$base"...HEAD | grep -E '\.py$' || true)
+          modified=$(git diff --name-only --diff-filter=M "$base"...HEAD | grep -E '\.py$' || true)
+          # New files must be clean; the repo has a known ruff backlog in older
+          # files, so modified files are reported but do not fail the build.
+          if [ -n "$added" ]; then
+            echo "Linting new files:"; echo "$added"
+            uv run ruff check $added
+            uv run ruff format --check $added
+          fi
+          if [ -n "$modified" ]; then
+            echo "Reporting lint on modified files (non-blocking):"; echo "$modified"
+            uv run ruff check --exit-zero $modified || true
+          fi

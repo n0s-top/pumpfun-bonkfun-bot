@@ -5,6 +5,8 @@
 # Usage (foreground):  powershell -ExecutionPolicy Bypass -File tools\run_bot_forever.ps1
 
 $ErrorActionPreference = "Continue"
+# Paper mode: no real funds move (both universal + copy-smw bots dry-run).
+$env:PUMPBOT_DRY_RUN = "1"
 $Repo = Split-Path -Parent $PSScriptRoot
 Set-Location -LiteralPath $Repo
 

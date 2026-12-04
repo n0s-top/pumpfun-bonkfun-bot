@@ -1,0 +1,46 @@
+{
+  "files": [
+    {
+      "file": "rec_free.jsonl",
+      "present": true,
+      "sha256": "71d8124842d19cdb53a42d5148f7090a7df8219cb75f32bbc46eea63a7637cf6",
+      "bytes": 200924549,
+      "rows": 370129
+    },
+    {
+      "file": "rec_free_live.jsonl",
+      "present": true,
+      "sha256": "f4c98e8f4f2a9a031889f53ff41f9236898c8bbf62eaaa5f1b287c41e64a3353",
+      "bytes": 31339247,
+      "rows": 57684
+    },
+    {
+      "file": "rec_overnight_20261202.jsonl",
+      "present": true,
+      "sha256": "12f4a3dc82183b249ecaf566c84638c9a6a3bea3ce24b57a5d53eacc925b277e",
+      "bytes": 758346415,
+      "rows": 1395932
+    },
+    {
+      "file": "rec_sm_backtest.jsonl",
+      "present": true,
+      "sha256": "09c6af9274a9d734791b535aba3cf19fde01a089a3955eb2600a62019412852a",
+      "bytes": 155555486,
+      "rows": 487717
+    },
+    {
+      "file": "rec_sm_test.jsonl",
+      "present": true,
+      "sha256": "e3b1900e4f347d2bd9862cfd1261243686fcdfceb870a2a0c9c33698f3cb76ff",
+      "bytes": 3310696,
+      "rows": 10369
+    },
+    {
+      "file": "rec_bitquery_sample.jsonl",
+      "present": true,
+      "sha256": "ce2bf06940299fd2767da71f3e8dd19b8b9d9e86d32877c1bf8c3d0fbc6cab50",
+      "bytes": 334850,
+      "rows": 862
+    }
+  ]
+}

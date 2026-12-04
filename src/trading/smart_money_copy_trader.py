@@ -37,9 +37,8 @@ from trading.checks.rugcheck import RugcheckCheck
 from trading.copy_sizing import plan_copy_buy
 from trading.data_warehouse import (
     DataWarehouse,
-    get_warehouse,
-    init_warehouse,
     close_warehouse,
+    init_warehouse,
 )
 from trading.kelly_sizing import kelly_position_size
 from trading.platform_aware import PlatformAwareBuyer, PlatformAwareSeller
@@ -47,6 +46,7 @@ from trading.pnl import lamports_to_sol
 from trading.position_manager import PositionManager
 from trading.position_store import PositionStore
 from trading.risk_engine import RiskEngine
+from trading.risk_gate import pre_buy_gate
 from trading.settings import TraderSettings
 from trading.smart_money_history import (
     HISTORY_MAX_AGE_SECONDS,
@@ -451,6 +451,8 @@ class SmartMoneyCopyTrader:
             max_daily_loss_sol=max_daily_loss_sol,
             max_drawdown_sol=settings.max_drawdown_sol,
             position_size_equity_pct=settings.position_size_equity_pct,
+            max_unrealized_loss_sol=settings.max_unrealized_loss_sol,
+            max_portfolio_heat_sol=settings.max_portfolio_heat_sol,
             state_file=(
                 f"{settings.positions_file}.risk.json"
                 if settings.positions_file
@@ -470,6 +472,7 @@ class SmartMoneyCopyTrader:
         self._reputation: dict[str, dict[str, int]] = {}
         self._forward_candidates: dict[str, dict[str, object]] = {}
         self._wallet_scores: dict[str, float] = {}
+        self._wallet_train_stats: dict[str, tuple[float, int]] = {}
         self._last_copy_by_wallet: dict[str, float] = {}
         self._session_realized_pnl: float = 0.0
 
@@ -780,6 +783,7 @@ class SmartMoneyCopyTrader:
             return
         self._history_wallets = set()
         self._wallet_scores = {}
+        self._wallet_train_stats = {}
         try:
             copy_model = CopyModel(
                 size_sol=self.buy_amount_sol,
@@ -813,6 +817,10 @@ class SmartMoneyCopyTrader:
         eligible = eligible[: self.top]
         self._history_wallets = {score.wallet for score in eligible}
         self._wallet_scores = {score.wallet: score.train_score for score in eligible}
+        self._wallet_train_stats = {
+            score.wallet: (score.train_win_rate / 100.0, score.train_trades)
+            for score in eligible
+        }
         logger.info(
             "Smart-money history: "
             f"{discovery.accepted_events} recent trades, "
@@ -977,6 +985,14 @@ class SmartMoneyCopyTrader:
             "max_price_impact_pct": self.max_price_impact_pct,
             "session_realized_pnl": self._session_realized_pnl,
             "peak_equity_sol": self.risk_engine.peak_equity_sol,
+            "unrealized_pnl_sol": self.positions.unrealized_pnl_sol(),
+            "open_exposure_sol": self.positions.open_exposure_sol(),
+            "account_nav_sol": self.risk_engine.account_nav(
+                getattr(self, "_last_equity_sol", None) or 0.0,
+                self.positions.unrealized_pnl_sol(),
+            ),
+            "max_unrealized_loss_sol": self.risk_engine.max_unrealized_loss_sol,
+            "max_portfolio_heat_sol": self.risk_engine.max_portfolio_heat_sol,
             "tp_pct": float(self.tp_pct),
             "sl_pct": float(self.sl_pct),
             "hold_seconds": self.hold_seconds,
@@ -1539,25 +1555,33 @@ class SmartMoneyCopyTrader:
             self._abandon_copy(mint_str)
             return
         equity_sol = lamports_to_sol(equity_lamports)
-        self.risk_engine.update_peak(equity_sol)
-        block = self.risk_engine.block_reason(
-            self.risk_engine.daily_realized_sol, equity_sol
+        block, base_amount_sol = pre_buy_gate(
+            self.risk_engine,
+            equity_sol=equity_sol,
+            base_amount_sol=base_amount_sol,
+            unrealized_sol=self.positions.unrealized_pnl_sol(),
+            open_exposure_sol=self.positions.open_exposure_sol(),
         )
         if block is not None:
             logger.info(f"Skipping smart-money signal on {mint_str[:8]}...: {block}")
             self._abandon_copy(mint_str)
             return
-        base_amount_sol = self.risk_engine.size_cap_sol(equity_sol, base_amount_sol)
 
         # Kelly sizing: override base_amount_sol if enabled
         if self.kelly_sizing:
             source_wallet = self._source_wallets.get(mint_str, "")
-            wallet_score = self._wallet_scores.get(source_wallet, 50.0)
-            # Estimate wallet trades from history (simplified)
-            wallet_trades = 20  # TODO: track actual trade count per wallet
+            train_stats = self._wallet_train_stats.get(source_wallet)
+            if train_stats is None:
+                logger.info(
+                    f"Skipping smart-money signal on {mint_str[:8]}...: "
+                    "Kelly sizing requires walk-forward wallet history"
+                )
+                self._abandon_copy(mint_str)
+                return
+            observed_win_rate, wallet_trades = train_stats
             kelly_size = kelly_position_size(
                 equity_sol=equity_sol,
-                wallet_score=wallet_score,
+                wallet_score=observed_win_rate * 100.0,
                 wallet_trades=wallet_trades,
                 take_profit_pct=float(self.tp_pct),
                 stop_loss_pct=float(self.sl_pct),
@@ -1565,12 +1589,19 @@ class SmartMoneyCopyTrader:
                 kelly_fraction=self.kelly_fraction,
                 max_position_pct=self.kelly_max_position_pct,
             )
-            if kelly_size > 0:
-                base_amount_sol = min(base_amount_sol, kelly_size)
+            if kelly_size <= 0:
                 logger.info(
-                    f"Kelly sizing on {mint_str[:8]}...: wallet_score={wallet_score:.1f} "
-                    f"kelly_size={kelly_size:.6f} SOL -> base={base_amount_sol:.6f} SOL"
+                    f"Skipping smart-money signal on {mint_str[:8]}...: "
+                    "walk-forward results show no positive Kelly edge"
                 )
+                self._abandon_copy(mint_str)
+                return
+            base_amount_sol = min(base_amount_sol, kelly_size)
+            logger.info(
+                f"Kelly sizing on {mint_str[:8]}...: "
+                f"train_win_rate={observed_win_rate:.1%} trades={wallet_trades} "
+                f"kelly_size={kelly_size:.6f} SOL -> base={base_amount_sol:.6f} SOL"
+            )
 
         quote_decimals = int(pool_state.get("quote_decimals", 9) or 9)
         pool_sol = float(pool_state.get("virtual_quote_reserves", 0)) / (

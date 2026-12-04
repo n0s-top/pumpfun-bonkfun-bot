@@ -224,6 +224,11 @@ class PositionManager:
         # Smallest pause between two exit evaluations, so a burst of trades on
         # one coin cannot spin the monitor loop.
         self.min_mark_interval = 0.05
+        # Account-wide risk inputs: per-mint (amount, entry_price) for open
+        # positions and their last positive mark. Kept here so the pre-buy gate
+        # can read unrealized PnL and deployed capital without a price feed.
+        self._open_basis: dict[str, tuple[float, float]] = {}
+        self._last_mark: dict[str, float] = {}
 
     @property
     def monitors(self) -> bool:
@@ -251,6 +256,24 @@ class PositionManager:
     def open_count(self) -> int:
         """Positions whose exit strategy is still running."""
         return sum(not task.done() for task in self._open)
+
+    def open_exposure_sol(self) -> float:
+        """Capital deployed across open positions at entry (SOL)."""
+        return sum(amount * price for amount, price in self._open_basis.values())
+
+    def unrealized_pnl_sol(self) -> float:
+        """Mark-to-market PnL across open positions (SOL).
+
+        Uses the last positive mark seen per mint; a position with no mark yet
+        contributes zero, so a freshly opened position does not flatter NAV.
+        """
+        total = 0.0
+        for mint, (amount, entry) in self._open_basis.items():
+            mark = self._last_mark.get(mint)
+            if mark is None:
+                continue
+            total += (mark - entry) * amount
+        return total
 
     def note_trade(self, mint: str, price: float) -> bool:
         """Offer a listener mark to the open position on `mint`."""
@@ -634,6 +657,11 @@ class PositionManager:
             self.store.add(token_info, buy_result, _utc_now(), self.wallet.pubkey)
         if self.monitors:
             self.price_feed.watch(str(token_info.mint))
+        price = buy_result.price or 0.0
+        amount = buy_result.amount or 0.0
+        if price > 0 and amount > 0:
+            self._open_basis[str(token_info.mint)] = (amount, price)
+            self._last_mark[str(token_info.mint)] = price
         task = asyncio.create_task(
             self._hold(token_info, buy_result, entry_time, source_wallet),
             name=f"position-{token_info.mint}",
@@ -655,6 +683,8 @@ class PositionManager:
             logger.exception(f"Error managing position in {token_info.symbol}")
         finally:
             self.price_feed.unwatch(str(token_info.mint))
+            self._open_basis.pop(str(token_info.mint), None)
+            self._last_mark.pop(str(token_info.mint), None)
 
     async def wait_for_free_slot(self) -> None:
         """Return once fewer than `max_open_positions` positions are open.
@@ -1805,6 +1835,7 @@ class PositionManager:
                 # bounded exit handling next time the feed went down.
                 if current_price > 0:
                     last_known_price = current_price
+                    self._last_mark[str(token_info.mint)] = current_price
                     if (
                         position.peak_price is None
                         or current_price > position.peak_price

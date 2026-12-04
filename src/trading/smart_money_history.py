@@ -46,6 +46,7 @@ class WalkForwardWallet:
     wallet: str
     train_trades: int
     train_score: float
+    train_win_rate: float
     train_net_without_best_sol: float
     test_trades: int
     test_net_sol: float
@@ -512,6 +513,7 @@ def walk_forward_wallets(  # noqa: PLR0913 - explicit validation inputs
                 wallet=wallet,
                 train_trades=len(train),
                 train_score=train_score.score,
+                train_win_rate=train_score.win_rate,
                 train_net_without_best_sol=train_score.net_without_best_sol,
                 test_trades=len(test),
                 test_net_sol=test_net,

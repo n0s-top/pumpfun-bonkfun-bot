@@ -1,0 +1,95 @@
+# Paper-mode smart-money copy bot (second instance, runs alongside the
+# universal sniper). Copies proven wallets' first buys, exits on TP/SL/hold.
+# No funds move while PUMPBOT_DRY_RUN=1 is set in the watchdog.
+
+name: "bot-copy-smw"
+env_file: ".env"
+rpc_endpoint: "${SOLANA_NODE_RPC_ENDPOINT},https://solana-rpc.publicnode.com,https://solana.drpc.org,https://endpoints.omniatech.io/v1/sol/mainnet/public"
+wss_endpoint: "wss://solana-rpc.publicnode.com"
+private_key: "${SOLANA_PRIVATE_KEY}"
+
+enabled: true
+separate_process: true
+
+platform: "pump_fun"
+
+strategy: "smart_money_copy"
+smart_money_wallets_file: "bots/smart_money_wallets.txt"
+smart_money:
+  refresh_seconds: 300
+  top: 100
+  min_score: 20.0
+  history_file: "rec_free.jsonl"
+  auto_discover: true
+  max_entry_runup_pct: 1.0
+  min_liquidity_sol: 0.5
+  cooldown_seconds: 0
+  wallet_score_multiplier: true
+  auto_update_file: false
+  smart_money_max_per_wallet_cluster_pct: 0.5
+  smart_money_max_per_metadata_cluster_pct: 0.5
+  max_price_impact_pct: 0.05
+  min_size_sol: 0.005
+  exit_on_source_sell: true
+  rugcheck: true
+  rugcheck_max_score: 40
+  rugcheck_timeout: 3.0
+
+trade:
+  buy_amount: 0.02
+  buy_slippage: 0.10
+  sell_slippage: 0.3
+  max_balance_usage_pct: 0.7
+  max_daily_loss_sol: 0.15
+  max_drawdown_sol: 0.20
+  position_size_equity_pct: 0.10
+
+  exit_strategy: "tp_sl"
+  take_profit_percentage: 3.0
+  stop_loss_percentage: 0.40
+  max_hold_time: 120
+  max_exit_sell_attempts: 3
+  trailing_stop_percentage: null
+  breakeven_after_percentage: null
+  max_open_positions: 8
+  price_check_interval: 2
+
+  extreme_fast_mode: false
+  extreme_fast_token_amount: 20
+  curve_refresh_budget: 2.0
+  trust_create_event: true
+
+priority_fees:
+  enable_dynamic: false
+  enable_fixed: true
+  fixed_amount: 2_000_000
+  extra_percentage: 0.0
+  hard_cap: 5_000_000
+
+compute_units:
+  buy: 200_000
+  sell: 200_000
+
+filters:
+  match_string: null
+  bro_address: null
+  listener_type: "logs"
+  max_token_age: 0.001
+  age_from: "detection"
+  marry_mode: false
+  yolo_mode: false
+
+retries:
+  max_attempts: 1
+  wait_after_creation: 15
+  wait_after_buy: 5
+  wait_before_new_token: 15
+
+cleanup:
+  mode: "post_session"
+  force_close_with_burn: false
+  with_priority_fee: true
+  burn_given_up_below: 0.00001
+
+node:
+  max_rps: 5

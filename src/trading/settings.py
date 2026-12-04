@@ -142,6 +142,11 @@ class TraderSettings:
     max_drawdown_sol: float | None = None
     # Cap each buy to this fraction of wallet SOL equity (1.0 = all equity). None: off.
     position_size_equity_pct: float | None = None
+    # Block new buys once open positions' unrealized (mark-to-market) PnL falls
+    # this far below zero (SOL). None: off.
+    max_unrealized_loss_sol: float | None = None
+    # Cap total capital deployed across open positions (SOL). None: off.
+    max_portfolio_heat_sol: float | None = None
 
     enable_dynamic_priority_fee: bool = False
     enable_fixed_priority_fee: bool = True

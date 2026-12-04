@@ -290,6 +290,8 @@ def build_trader_settings(
         max_daily_loss_sol=cfg["trade"].get("max_daily_loss_sol"),
         max_drawdown_sol=cfg["trade"].get("max_drawdown_sol"),
         position_size_equity_pct=cfg["trade"].get("position_size_equity_pct"),
+        max_unrealized_loss_sol=cfg["trade"].get("max_unrealized_loss_sol"),
+        max_portfolio_heat_sol=cfg["trade"].get("max_portfolio_heat_sol"),
         # Listener configuration
         listener_type=cfg["filters"]["listener_type"],
         # Geyser configuration (if applicable)

@@ -1,7 +1,9 @@
-"""Full-screen terminal dashboard for bot-smart-money-copy, made for streaming.
+"""Full-screen terminal dashboard for the enabled bot, made for streaming.
 
 Reads only local files (the newest bot log, trades.log and the positions file),
-so it never touches the wallet or the RPC. Run it next to the bot:
+so it never touches the wallet or the RPC. The bot it follows is the one whose
+YAML says ``enabled: true`` (falls back to ``bot-copy-smw``); run it next to the
+bot:
 
     python stream.py
     python stream.py --once   # print one frame and exit (for testing)
@@ -29,13 +31,33 @@ from rich.text import Text
 REPO_ROOT = Path(__file__).resolve().parent
 LOG_DIR = REPO_ROOT / "logs"
 TRADES_FILE = REPO_ROOT / "trades" / "trades.log"
-POSITIONS_FILE = REPO_ROOT / "positions" / "bot-smart-money-copy.json"
-BOT_NAME = "bot-smart-money-copy"
-LOG_GLOB = f"{BOT_NAME}_*.log"
+DEFAULT_BOT = "bot-copy-smw"
 POLL_SECONDS = 0.5
 FEED_LINES = 13
 ALIVE_WINDOW_SECONDS = 15
 NARROW_WIDTH = 110
+
+
+def _detect_active_bot() -> tuple[str, str]:
+    """Return ``(bot_name, strategy)`` of the enabled bot.
+
+    Picks the first ``bots/*.yaml`` whose ``enabled`` is ``true`` so the
+    dashboard follows whatever ``pump_bot`` will run. Falls back to
+    ``DEFAULT_BOT`` when none is enabled or PyYAML is missing.
+    """
+    try:
+        import yaml  # noqa: PLC0415
+    except ImportError:
+        return DEFAULT_BOT, "smart_money_copy"
+    for path in sorted((REPO_ROOT / "bots").glob("*.yaml")):
+        try:
+            data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        except (OSError, ValueError):
+            continue
+        if data.get("enabled") is True:
+            name = str(data.get("name") or path.stem)
+            return name, str(data.get("strategy") or "universal")
+    return DEFAULT_BOT, "smart_money_copy"
 
 LINE_RE = re.compile(r"^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}) - (\S+) - (\w+) - (.*)$")
 NEW_TOKEN_RE = re.compile(r"New token (.+?) \((\w{8})\.\.\.\) tracking")
@@ -105,6 +127,9 @@ class Dashboard:
     """Tail the newest bot log and render one frame at a time."""
 
     def __init__(self) -> None:
+        self.bot_name, self.strategy = _detect_active_bot()
+        self.positions_file = REPO_ROOT / "positions" / f"{self.bot_name}.json"
+        self.log_glob = f"{self.bot_name}_*.log"
         self.path: Path | None = None
         self.offset = 0
         self.viewer_started = time.time()
@@ -135,10 +160,9 @@ class Dashboard:
         self.last_line_at = 0.0
         self.config = self._load_config()
 
-    @staticmethod
-    def _load_config() -> dict:
+    def _load_config(self) -> dict:
         """Active exit params, read from the bot YAML (best-effort)."""
-        path = REPO_ROOT / "bots" / f"{BOT_NAME}.yaml"
+        path = REPO_ROOT / "bots" / f"{self.bot_name}.yaml"
         try:
             import yaml  # noqa: PLC0415
 
@@ -161,7 +185,7 @@ class Dashboard:
     # ---------------------------------------------------------------- input
 
     def _newest_log(self) -> Path | None:
-        files = list(LOG_DIR.glob(LOG_GLOB))
+        files = list(LOG_DIR.glob(self.log_glob))
         if not files:
             return None
         return max(files, key=lambda item: item.stat().st_mtime)
@@ -325,7 +349,7 @@ class Dashboard:
                 row = json.loads(line)
             except json.JSONDecodeError:
                 continue
-            if row.get("bot") != BOT_NAME:
+            if row.get("bot") != self.bot_name:
                 continue
             if row.get("action") == "sell" and row.get("pnl") is not None:
                 rows.append(row)
@@ -353,15 +377,15 @@ class Dashboard:
             self.equity.append(running)
 
     def poll_positions(self) -> None:
-        if not POSITIONS_FILE.exists():
+        if not self.positions_file.exists():
             self.positions = []
             return
-        mtime = POSITIONS_FILE.stat().st_mtime
+        mtime = self.positions_file.stat().st_mtime
         if mtime == self.positions_mtime:
             return
         self.positions_mtime = mtime
         try:
-            data = json.loads(POSITIONS_FILE.read_text(encoding="utf-8"))
+            data = json.loads(self.positions_file.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
             return
         self.positions = data.get("positions", [])
@@ -390,9 +414,10 @@ class Dashboard:
             if self.run_started
             else "--:--:--"
         )
+        label = "COPY" if self.strategy == "smart_money_copy" else "SNIPER"
         title = Text.assemble(
             ("PUMP.FUN  ", "bold white"),
-            ("SNIPER", "bold cyan"),
+            (label, "bold cyan"),
             ("     ", ""),
             status,
             (f"   run {uptime}", "dim"),

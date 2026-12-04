@@ -487,8 +487,11 @@ def run_grid(  # noqa: PLR0913, PLR0917
             min_liq=base.get("min_liq", 0.0),
         )
         results.append((metrics(w, loss, net, pnls), g))
-    # Rank only configs with enough trades to be a real strategy.
-    ranked = [r for r in results if r[0]["n"] >= min_trades] or results
+    # Refuse to select a config whose apparent edge rests on too few trades.
+    ranked = [r for r in results if r[0]["n"] >= min_trades]
+    if not ranked:
+        print(f"No {name} config reached the {min_trades}-trade minimum")
+        return []
     ranked.sort(key=lambda r: r[0]["net_no_best"], reverse=True)
     results.sort(key=lambda r: r[0]["net_no_best"], reverse=True)
     print(f"\n=== {name}: top configs by net_no_best (n>={min_trades}) ===")
@@ -500,7 +503,7 @@ def run_grid(  # noqa: PLR0913, PLR0917
                 m,
             )
         )
-    return results
+    return ranked
 
 
 def main() -> int:  # noqa: PLR0915
@@ -665,18 +668,35 @@ def main() -> int:  # noqa: PLR0915
         ]
 
     all_results: dict[str, list] = {}
+    train_results: dict[str, tuple[dict, dict]] = {}
     split_ts = ds.ts[ds.order[cut]] if cut < len(ds.order) else np.inf
 
     def run_family(name: str, proven: set[str] | None) -> None:
         print(f"\n########## {name} ##########")
         cand = build_entry_candidates(ds, proven)
         idx = relevant_indices(ds, cand)
+        idx_train = idx[ds.ts[idx] < split_ts]
         idx_test = idx[ds.ts[idx] >= split_ts]
-        res = run_grid(name, ds, idx_test, cand, grid, base, args.min_trades)
-        all_results[name] = res
+        train_grid = run_grid(
+            f"{name} train", ds, idx_train, cand, grid, base, args.min_trades
+        )
+        if not train_grid:
+            return
+        train_metrics, best_g = train_grid[0]
+        train_results[name] = (train_metrics, best_g)
+        print(f"\n{name}: selected on train; evaluating once on held-out test")
+        test_result = run_grid(
+            f"{name} held-out test",
+            ds,
+            idx_test,
+            cand,
+            [best_g],
+            base,
+            min_trades=0,
+        )
+        all_results[name] = test_result
         # Random baseline at this family's best config (copy families only).
-        if proven is not None and res:
-            best_g = res[0][1]
+        if proven is not None and test_result:
             rnd = random_set(ds, len(proven))
             rcand = build_entry_candidates(ds, rnd)
             ridx = relevant_indices(ds, rcand)
@@ -724,23 +744,26 @@ def main() -> int:  # noqa: PLR0915
     if proven:
         run_family("universe", proven)
 
-    # Overall best (require a real trade count).
+    # Choose the strategy family from training results, then report its held-out
+    # result. Never select the winning configuration on the test window.
     print("\n" + "=" * 70)
-    print(f"OVERALL BEST (out-of-sample net_no_best, n>={args.min_trades})")
-    flat = [
-        (name, m, g)
-        for name, res in all_results.items()
-        for m, g in res
-        if m["n"] >= args.min_trades
-    ]
-    flat.sort(key=lambda r: r[1]["net_no_best"], reverse=True)
-    for name, m, g in flat[:6]:
+    print(f"FAMILY RANKING BY TRAIN net_no_best (n>={args.min_trades})")
+    ranked_families = sorted(
+        (
+            (name, train_metrics, best_g, all_results.get(name, [(None, None)])[0][0])
+            for name, (train_metrics, best_g) in train_results.items()
+            if train_metrics["n"] >= args.min_trades and all_results.get(name)
+        ),
+        key=lambda row: row[1]["net_no_best"],
+        reverse=True,
+    )
+    for name, train_m, g, test_m in ranked_families[:6]:
         print(
-            f"[{name}] "
+            f"[{name}] train={train_m['net_no_best']:+.5f} "
             + fmt(
-                f"tp{g['tp']} sl{g['sl']} h{g['hold']:.0f} op{g['max_open']} "
-                f"tr{g['trailing']} be{g['breakeven']}",
-                m,
+                f"test tp{g['tp']} sl{g['sl']} h{g['hold']:.0f} "
+                f"op{g['max_open']} tr{g['trailing']}",
+                test_m,
             )
         )
     return 0

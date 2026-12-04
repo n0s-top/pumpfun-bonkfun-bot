@@ -55,6 +55,7 @@ from trading.pnl import lamports_to_sol
 from trading.position_manager import PositionManager
 from trading.position_store import PositionStore
 from trading.risk_engine import RiskEngine
+from trading.risk_gate import pre_buy_gate
 from trading.settings import TraderSettings, entry_error
 from utils.health import HealthServer
 from utils.logger import get_logger
@@ -319,6 +320,8 @@ class UniversalTrader:
             max_daily_loss_sol=settings.max_daily_loss_sol,
             max_drawdown_sol=settings.max_drawdown_sol,
             position_size_equity_pct=settings.position_size_equity_pct,
+            max_unrealized_loss_sol=settings.max_unrealized_loss_sol,
+            max_portfolio_heat_sol=settings.max_portfolio_heat_sol,
             state_file=(
                 f"{settings.positions_file}.risk.json"
                 if settings.positions_file
@@ -609,6 +612,10 @@ class UniversalTrader:
             "session_realized_sol": round(self._session_realized_sol, 6),
             "daily_realized_sol": round(self.risk_engine.daily_realized_sol, 6),
             "peak_wallet_sol": self.risk_engine.peak_equity_sol,
+            "unrealized_pnl_sol": round(self.positions.unrealized_pnl_sol(), 6),
+            "open_exposure_sol": round(self.positions.open_exposure_sol(), 6),
+            "max_unrealized_loss_sol": self.risk_engine.max_unrealized_loss_sol,
+            "max_portfolio_heat_sol": self.risk_engine.max_portfolio_heat_sol,
             "stopped_on_error": self.stopped_on_error,
         }
 
@@ -814,14 +821,16 @@ class UniversalTrader:
                 self.wallet.pubkey
             )
             equity_sol = lamports_to_sol(equity_lamports)
-            block = self.risk_engine.block_reason(
-                self.risk_engine.daily_realized_sol, equity_sol
+            block, buy_amount = pre_buy_gate(
+                self.risk_engine,
+                equity_sol=equity_sol,
+                base_amount_sol=self.quote_amounts.get(token_quote_mint, 0.0),
+                unrealized_sol=self.positions.unrealized_pnl_sol(),
+                open_exposure_sol=self.positions.open_exposure_sol(),
             )
             if block is not None:
                 logger.info(f"Skipping {token_info.symbol} - {block}")
                 return False
-            base_amount = self.quote_amounts.get(token_quote_mint, 0.0)
-            buy_amount = self.risk_engine.size_cap_sol(equity_sol, base_amount)
             logger.info(
                 f"Buying {buy_amount:.6f} of quote "
                 f"{token_quote_mint} worth of {token_info.symbol} "
