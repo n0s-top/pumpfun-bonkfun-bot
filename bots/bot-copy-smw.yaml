@@ -40,9 +40,10 @@ trade:
   buy_slippage: 0.20
   sell_slippage: 0.3
   max_balance_usage_pct: 0.7
-  max_daily_loss_sol: 0.15
+  max_daily_loss_sol: 0.05
   max_drawdown_sol: 0.20
   position_size_equity_pct: 0.10
+  max_portfolio_heat_sol: 0.04
 
   exit_strategy: "tp_sl"
   take_profit_percentage: 1.0
@@ -51,7 +52,8 @@ trade:
   max_exit_sell_attempts: 3
   trailing_stop_percentage: 0.20
   breakeven_after_percentage: null
-  max_open_positions: 16
+  # Two 0.02 SOL entries maximum; the risk engine blocks additional exposure.
+  max_open_positions: 2
   price_check_interval: 2
 
   extreme_fast_mode: false
@@ -60,11 +62,12 @@ trade:
   trust_create_event: true
 
 priority_fees:
-  enable_dynamic: false
+  enable_dynamic: true
   enable_fixed: true
-  fixed_amount: 2_000_000
+  # Fallback if the recent account-local fee sample is unavailable.
+  fixed_amount: 500_000
   extra_percentage: 0.0
-  hard_cap: 5_000_000
+  hard_cap: 1_000_000
 
 compute_units:
   buy: 200_000
@@ -73,6 +76,17 @@ compute_units:
 filters:
   match_string: null
   bro_address: null
+  # This bot runs the universal strategy, so smart_money.rugcheck is not used.
+  # Apply the same required risk gate on the universal pre-buy path.
+  checks:
+    - name: rugcheck
+      required: true
+      budget: 3.0
+      max_score_normalised: 40
+      max_raw_score: 1000
+      require_mint_authority_renounced: true
+      require_freeze_authority_renounced: true
+      max_danger_risks: 0
   listener_type: "logs"
   max_token_age: 0.001
   age_from: "detection"

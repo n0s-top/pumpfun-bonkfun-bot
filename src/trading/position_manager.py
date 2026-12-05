@@ -2226,7 +2226,8 @@ class PositionManager:
         else:
             realised.add(pnl)
             if self._on_realized_pnl is not None:
-                self._on_realized_pnl(pnl.sol_quote - pnl.sol_costs)
+                realized_sol = (pnl.pnl if pnl.sol_quote else 0.0) - pnl.sol_costs
+                self._on_realized_pnl(realized_sol)
         if not last and self.store is not None:
             self.store.set_realised(token_info.mint, realised)
         try:
