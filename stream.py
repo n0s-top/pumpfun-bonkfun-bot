@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 import time
@@ -34,7 +35,7 @@ TRADES_FILE = REPO_ROOT / "trades" / "trades.log"
 DEFAULT_BOT = "bot-copy-smw"
 POLL_SECONDS = 0.5
 FEED_LINES = 13
-ALIVE_WINDOW_SECONDS = 15
+ALIVE_WINDOW_SECONDS = 35
 NARROW_WIDTH = 110
 
 
@@ -59,6 +60,7 @@ def _detect_active_bot() -> tuple[str, str]:
             return name, str(data.get("strategy") or "universal")
     return DEFAULT_BOT, "smart_money_copy"
 
+
 LINE_RE = re.compile(r"^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}) - (\S+) - (\w+) - (.*)$")
 NEW_TOKEN_RE = re.compile(r"New token (.+?) \((\w{8})\.\.\.\) tracking")
 FIRST_BUY_RE = re.compile(
@@ -76,6 +78,8 @@ BALANCE_RE = re.compile(r"Wallet balance: ([\d.]+) SOL")
 SOURCES_RE = re.compile(
     r"Smart-money wallet sources: API=(\d+), file=(\d+), history=(\d+), active=(\d+)"
 )
+# The trader logs this only in paper mode; its presence means no real funds move.
+PAPER_RE = re.compile(r"DRY RUN mode: simulating")
 # universal (sniper) log lines
 U_NEW_RE = re.compile(r"New token detected: (.+?) \((\w+)\) on \w+: mint (\w+)")
 U_BUY_RE = re.compile(r"Successfully bought (.+?) on \w+")
@@ -158,6 +162,14 @@ class Dashboard:
         self.trades_mtime = 0.0
         self.positions_mtime = 0.0
         self.last_line_at = 0.0
+        # Paper vs real, from the environment first; the log's "DRY RUN mode"
+        # line overrides it once seen. None means unknown (show "--").
+        env_paper = os.environ.get("PUMPBOT_DRY_RUN", "").lower() in (
+            "1",
+            "true",
+            "yes",
+        )
+        self.paper: bool | None = env_paper
         self.config = self._load_config()
 
     def _load_config(self) -> dict:
@@ -230,6 +242,8 @@ class Dashboard:
             return
         stamp, _logger, level, message = match.groups()
         self.last_line_at = time.time()
+        if PAPER_RE.search(message):
+            self.paper = True
         if self.run_started is None:
             try:
                 self.run_started = datetime.strptime(stamp, "%Y-%m-%d %H:%M:%S")
@@ -337,22 +351,27 @@ class Dashboard:
         if mtime == self.trades_mtime:
             return
         self.trades_mtime = mtime
-        rows: list[dict] = []
         try:
             lines = TRADES_FILE.read_text(
                 encoding="utf-8", errors="replace"
             ).splitlines()
         except OSError:
             return
+        mine: list[dict] = []
+        every: list[dict] = []
         for line in lines:
             try:
                 row = json.loads(line)
             except json.JSONDecodeError:
                 continue
-            if row.get("bot") != self.bot_name:
-                continue
             if row.get("action") == "sell" and row.get("pnl") is not None:
-                rows.append(row)
+                every.append(row)
+                if row.get("bot") == self.bot_name:
+                    mine.append(row)
+        # The active bot may have no closed trades yet (fresh name, or dry-run
+        # with no copy). Fall back to every bot's history so the panel is not
+        # empty; the active bot's own rows win once it has any.
+        rows = mine or every
         self.trades = rows[-8:]
         self.total_pnl = sum(float(row["pnl"]) for row in rows)
         pnls = [float(row["pnl"]) for row in rows]
@@ -415,9 +434,18 @@ class Dashboard:
             else "--:--:--"
         )
         label = "COPY" if self.strategy == "smart_money_copy" else "SNIPER"
+        mode = (
+            Text("PAPER", style="bold yellow")
+            if self.paper
+            else Text("REAL", style="bold red")
+            if self.paper is False
+            else Text("----", style="dim")
+        )
         title = Text.assemble(
             ("PUMP.FUN  ", "bold white"),
             (label, "bold cyan"),
+            ("  ", ""),
+            mode,
             ("     ", ""),
             status,
             (f"   run {uptime}", "dim"),

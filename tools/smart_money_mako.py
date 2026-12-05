@@ -38,12 +38,12 @@ import urllib.request
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Any
 
 from solders.pubkey import Pubkey
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
+from trading.indicators import rsi
 from trading.smart_money_history import (
     CopyModel,
     copy_entry_fill,
@@ -436,6 +436,9 @@ def copy_backtest(
     trailing_stop_percentage: float | None = None,
     breakeven_after_percentage: float | None = None,
     max_open_positions: int = 1,
+    rsi_period: int | None = None,
+    rsi_exit_below: float | None = None,
+    rsi_exit_above: float | None = None,
 ) -> tuple[int, int, float, list[float]]:
     """Copy the first buy of each coin made by a proven wallet in `entries`.
 
@@ -524,10 +527,12 @@ def copy_backtest(
     pnls: list[float] = []
     last_price: dict[str, float] = {}
     last_index: dict[str, int] = {}
+    price_history: dict[str, list[float]] = {}
 
     for e in entries:
         last_price[e.mint] = e.price
         last_index[e.mint] = e.index
+        price_history.setdefault(e.mint, []).append(e.price)
         current_price = e.price
         current_time = e.timestamp if e.timestamp is not None else __import__("time").time()
 
@@ -537,8 +542,7 @@ def copy_backtest(
             price = current_price
 
             # Update peak price for trailing stop
-            if price > pos.peak_price:
-                pos.peak_price = price
+            pos.peak_price = max(pos.peak_price, price)
 
             # Breakeven: move SL to entry after +X% gain
             effective_sl = pos.sl_price
@@ -557,15 +561,26 @@ def copy_backtest(
 
             tp_hit = price >= pos.tp_price
             sl_hit = price <= effective_sl
+            rsi_hit = False
+            if rsi_period and (rsi_exit_below is not None or rsi_exit_above is not None):
+                value = rsi(price_history.get(e.mint, []), rsi_period)
+                if value is not None:
+                    rsi_hit = (
+                        rsi_exit_below is not None and value <= rsi_exit_below
+                    ) or (rsi_exit_above is not None and value >= rsi_exit_above)
             if pos.entry_timestamp is not None and e.timestamp is not None:
                 age_reached = e.timestamp - pos.entry_timestamp >= hold_seconds
             else:
                 age_reached = e.index >= pos.exit_index
 
-            if not (tp_hit or sl_hit or age_reached):
+            if not (tp_hit or sl_hit or rsi_hit or age_reached):
                 continue
 
-            exit_price = price if (tp_hit or sl_hit) else last_price.get(e.mint, price)
+            exit_price = (
+                price
+                if (tp_hit or sl_hit or rsi_hit)
+                else last_price.get(e.mint, price)
+            )
             pnl = copy_trade_pnl(pos.entry_fill, exit_price, pos.model)
             net += pnl
             pnls.append(pnl)

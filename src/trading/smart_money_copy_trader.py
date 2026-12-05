@@ -40,6 +40,7 @@ from trading.data_warehouse import (
     close_warehouse,
     init_warehouse,
 )
+from trading.flow_exit import FlowExitLimits, FlowTracker
 from trading.kelly_sizing import kelly_position_size
 from trading.platform_aware import PlatformAwareBuyer, PlatformAwareSeller
 from trading.pnl import lamports_to_sol
@@ -537,6 +538,23 @@ class SmartMoneyCopyTrader:
             on_exit=self._on_exit_record,
         )
         self.positions.exit_on_source_sell = settings.smart_money_exit_on_source_sell
+        # Order-flow exit: the trader decodes every trade, so it owns the tracker
+        # and hands it to the position monitor. None leaves the exit off.
+        self.flow_tracker = (
+            FlowTracker(
+                limits=FlowExitLimits(
+                    min_hold_seconds=settings.flow_exit_min_hold_seconds,
+                    max_large_sell_curve_pct=settings.flow_exit_max_large_sell_curve_pct,
+                    min_buys=settings.flow_exit_min_buys,
+                    exhaustion_net_flow_sol=settings.flow_exit_exhaustion_net_flow_sol,
+                    exhaustion_min_mult=settings.flow_exit_exhaustion_min_mult,
+                )
+            )
+            if settings.flow_exit
+            else None
+        )
+        if self.flow_tracker is not None:
+            self.positions.flow_tracker = self.flow_tracker
         # Record every buy before it confirms, so a crash mid-send leaves a
         # pending record the next start resolves instead of an unmanaged coin.
         self.buyer.on_sent = self.positions.hold_pending
@@ -1282,6 +1300,26 @@ class SmartMoneyCopyTrader:
                     float(candidate["peak_price"]), trade_price
                 )
 
+            # Feed the order-flow tracker before the position manager, so a dump
+            # is visible to the exit loop on the same trade that moved the price.
+            if self.flow_tracker is not None:
+                try:
+                    quote_amount = int(
+                        fields.get("quote_amount", fields.get("sol_amount", 0))
+                    )
+                    curve_sol = (
+                        float(fields.get("real_sol_reserves", 0)) / 1_000_000_000
+                    )
+                except (TypeError, ValueError):
+                    quote_amount, curve_sol = 0, 0.0
+                self.flow_tracker.record(
+                    mint_str,
+                    is_buy=bool(is_buy),
+                    sol_amount=quote_amount / 1_000_000_000,
+                    user=user_str,
+                    curve_sol=curve_sol,
+                )
+
             # Feed every decoded trade to the position manager: an open copy is
             # re-priced on the trade that moved it, not on the next poll.
             self.positions.note_trade(mint_str, trade_price)
@@ -1417,7 +1455,11 @@ class SmartMoneyCopyTrader:
             for wallet in (token_info.creator, token_info.user)
             if wallet is not None
         }
-        if mint_str in self.first_buyer or mint_str in self.copied_mints:
+        if (
+            mint_str in self.tracked_mints
+            or mint_str in self.first_buyer
+            or mint_str in self.copied_mints
+        ):
             return
         self.tracked_mints.add(mint_str)
         logger.info(
@@ -1698,6 +1740,8 @@ class SmartMoneyCopyTrader:
                 f"DRY RUN: simulating successful buy on {mint_str[:8]}... "
                 f"spending {buy_amount_sol:.6f} SOL (no transaction sent)"
             )
+            buy_submitted_at = time.monotonic()
+            buy_confirmed_at = buy_submitted_at
             buy_result = TradeResult(
                 success=True,
                 platform=self.platform,

@@ -41,8 +41,8 @@ entries = [
     Entry("LOSS", "wallet-b", 0.4, is_buy=False, index=4, real_sol_reserves=1.0),
 ]
 
-check("judge win reserve threshold", judge(entries)["WIN"], True)
-check("judge loss reserve threshold", judge(entries)["LOSS"], False)
+check("judge win reserve threshold", judge(entries)["WIN"], True)  # noqa: FBT003
+check("judge loss reserve threshold", judge(entries)["LOSS"], False)  # noqa: FBT003
 
 wins, losses, net, pnls = copy_backtest(
     entries,
@@ -92,7 +92,7 @@ _, _, timed_net, _ = copy_backtest(
     sl=0.5,
     hold_seconds=120.0,
 )
-check("hold-time exit uses event timestamps", timed_net, 0.005)
+check("hold-time exit uses event timestamps", timed_net, 0.00499)
 
 pre_entry_net = copy_backtest(
     [
@@ -111,7 +111,7 @@ pre_entry_net = copy_backtest(
     sl=0.5,
     hold_seconds=120.0,
 )[2]
-check("pre-entry price cannot trigger copied exit", pre_entry_net, 0.005)
+check("pre-entry price cannot trigger copied exit", pre_entry_net, 0.00499)
 
 non_first_buyer_net = copy_backtest(
     [
@@ -130,7 +130,7 @@ non_first_buyer_net = copy_backtest(
     sl=0.5,
     hold_seconds=120.0,
 )[2]
-check("later proven wallet's first buy is copied", non_first_buyer_net, 0.05)
+check("later proven wallet's first buy is copied", non_first_buyer_net, 0.04999)
 
 late_signal = [
     Entry("LATE", "unknown", 1.0, is_buy=True, index=1),

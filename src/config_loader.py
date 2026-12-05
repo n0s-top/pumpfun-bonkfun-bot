@@ -265,6 +265,8 @@ SWITCHES = frozenset(
         "smart_money.wallet_score_multiplier",
         "smart_money.auto_update_file",
         "smart_money.rugcheck",
+        "smart_money.kelly_sizing",
+        "trade.flow_exit",
         "priority_fees.enable_dynamic",
         "priority_fees.enable_fixed",
         "filters.marry_mode",

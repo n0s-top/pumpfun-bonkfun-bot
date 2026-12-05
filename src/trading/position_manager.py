@@ -44,6 +44,7 @@ from platforms.pumpfun.curve_manager import (
 )
 from trading import trade_log, unresolved
 from trading.base import PendingBuy, TradeResult
+from trading.flow_exit import SELL_ALL, FlowExitLimits
 from trading.platform_aware import (
     PlatformAwareSeller,
     landed_sale,
@@ -189,6 +190,25 @@ class PositionManager:
             settings, "breakeven_after_percentage", None
         )
         self.time_stop_seconds = getattr(settings, "time_stop_seconds", None)
+        # Optional RSI exit; all None leaves it off, so behaviour is unchanged.
+        self.rsi_period = getattr(settings, "rsi_period", None)
+        self.rsi_exit_below = getattr(settings, "rsi_exit_below", None)
+        self.rsi_exit_above = getattr(settings, "rsi_exit_above", None)
+        # Optional order-flow exit; off unless the trader enables it and supplies
+        # a tracker. Behaviour is unchanged when disabled.
+        self.flow_exit = getattr(settings, "flow_exit", False)
+        self.flow_tracker = None
+        self.flow_exit_limits = FlowExitLimits(
+            min_hold_seconds=getattr(settings, "flow_exit_min_hold_seconds", 90.0),
+            max_large_sell_curve_pct=getattr(
+                settings, "flow_exit_max_large_sell_curve_pct", 10.0
+            ),
+            min_buys=getattr(settings, "flow_exit_min_buys", 1),
+            exhaustion_net_flow_sol=getattr(
+                settings, "flow_exit_exhaustion_net_flow_sol", -0.1
+            ),
+            exhaustion_min_mult=getattr(settings, "flow_exit_exhaustion_min_mult", 1.1),
+        )
         # The attempt cap is clamped: below 1 would mean "never try to sell".
         self.price_check_interval, self.max_exit_sell_attempts = (
             settings.price_check_interval,
@@ -1361,6 +1381,9 @@ class PositionManager:
             breakeven_after_percentage=self.breakeven_after_percentage,
             time_stop_seconds=self.time_stop_seconds,
             source_wallet=source_wallet,
+            rsi_period=self.rsi_period,
+            rsi_exit_below=self.rsi_exit_below,
+            rsi_exit_above=self.rsi_exit_above,
         )
         if entry_time is not None:
             position.entry_time = entry_time
@@ -1841,6 +1864,7 @@ class PositionManager:
                         or current_price > position.peak_price
                     ):
                         position.peak_price = current_price
+                    position.record_price(current_price)
 
                 # Check if position should be exited
                 should_exit, exit_reason = position.should_exit(current_price)
@@ -1853,6 +1877,21 @@ class PositionManager:
                     logger.info(
                         f"The copied wallet sold {token_info.symbol}; leaving with it"
                     )
+
+                if not should_exit and self.flow_exit and self.flow_tracker is not None:
+                    entry_price = position.entry_price or 0.0
+                    multiplier = current_price / entry_price if entry_price > 0 else 0.0
+                    elapsed_s = (_utc_now() - position.entry_time).total_seconds()
+                    decision = self.flow_tracker.decision(
+                        str(token_info.mint),
+                        multiplier=multiplier,
+                        elapsed_s=elapsed_s,
+                    )
+                    if decision.action == SELL_ALL:
+                        should_exit, exit_reason = True, ExitReason.FLOW_EXIT
+                        logger.info(
+                            f"Flow exit for {token_info.symbol}: {decision.reason}"
+                        )
 
                 if should_exit and exit_reason:
                     logger.info(

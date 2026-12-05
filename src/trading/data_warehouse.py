@@ -8,16 +8,18 @@ purged walk-forward validation: no leakage from future data.
 from __future__ import annotations
 
 import asyncio
-import dataclasses
-import os
+import uuid
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pyarrow as pa
 import pyarrow.parquet as pq
 
 from utils.logger import get_logger
+
+if TYPE_CHECKING:
+    from interfaces.core import TokenInfo
 
 logger = get_logger(__name__)
 
@@ -31,6 +33,8 @@ SCHEMA_LAUNCH = pa.schema(
         ("bonding_curve", pa.string()),
         ("quote_mint", pa.string()),
         ("platform", pa.string()),
+        ("signature", pa.string()),
+        ("slot", pa.int64()),
     ]
 )
 
@@ -98,12 +102,20 @@ SCHEMA_WALLET_FEATURES = pa.schema(
 )
 
 
+def _sig_str(value: object) -> str:
+    """A signature as the base58 text the Parquet string column needs.
+
+    A solders `Signature` is not a str, so pyarrow rejects it; normalize here,
+    at the write boundary, so every caller is safe.
+    """
+    return "" if value is None else str(value)
+
+
 class DataWarehouse:
     """Append-only Parquet writer partitioned by date."""
 
     def __init__(self, base_path: str = "data/warehouse") -> None:
         self.base_path = Path(base_path)
-        self._writers: dict[str, pq.ParquetWriter] = {}
         self._buffers: dict[str, list[dict]] = {}
         self._buffer_size = 100
         self._flush_task: asyncio.Task | None = None
@@ -112,7 +124,7 @@ class DataWarehouse:
         date_str = dt.strftime("%Y-%m-%d")
         path = self.base_path / table / f"date={date_str}"
         path.mkdir(parents=True, exist_ok=True)
-        return path / f"{table}_{date_str}.parquet"
+        return path / f"{table}_{date_str}_{uuid.uuid4().hex}.parquet"
 
     def _get_schema(self, table: str) -> pa.Schema:
         return {
@@ -122,15 +134,6 @@ class DataWarehouse:
             "exit": SCHEMA_EXIT,
             "wallet_features": SCHEMA_WALLET_FEATURES,
         }[table]
-
-    def _get_writer(self, table: str, dt: datetime) -> pq.ParquetWriter:
-        key = f"{table}_{dt.strftime('%Y-%m-%d')}"
-        if key not in self._writers:
-            path = self._table_path(table, dt)
-            self._writers[key] = pq.ParquetWriter(
-                path, self._get_schema(table), compression="zstd"
-            )
-        return self._writers[key]
 
     def _buffer_record(self, table: str, record: dict) -> None:
         if table not in self._buffers:
@@ -143,17 +146,40 @@ class DataWarehouse:
         if table not in self._buffers or not self._buffers[table]:
             return
         records = self._buffers[table]
+        by_date: dict[str, list[dict]] = {}
+        for record in records:
+            dt = datetime.fromtimestamp(record["timestamp"] / 1_000_000, tz=UTC)
+            by_date.setdefault(dt.strftime("%Y-%m-%d"), []).append(record)
+
+        written: list[Path] = []
+        try:
+            for date, date_records in by_date.items():
+                dt = datetime.strptime(date, "%Y-%m-%d").replace(tzinfo=UTC)
+                path = self._table_path(table, dt)
+                temp_path = path.with_suffix(f".{uuid.uuid4().hex}.tmp")
+                try:
+                    table_obj = pa.Table.from_pylist(
+                        date_records, schema=self._get_schema(table)
+                    )
+                    pq.write_table(table_obj, temp_path, compression="zstd")
+                    temp_path.replace(path)
+                    written.append(path)
+                finally:
+                    temp_path.unlink(missing_ok=True)
+        except Exception:
+            for path in written:
+                path.unlink(missing_ok=True)
+            raise
         self._buffers[table] = []
-        dt = datetime.fromtimestamp(records[0]["timestamp"] / 1_000_000, tz=UTC)
-        table_obj = pa.Table.from_pylist(records, schema=self._get_schema(table))
-        writer = self._get_writer(table, dt)
-        writer.write_table(table_obj)
 
     async def _periodic_flush(self) -> None:
         while True:
             await asyncio.sleep(10.0)
             for table in list(self._buffers.keys()):
-                self._flush_table(table)
+                try:
+                    self._flush_table(table)
+                except Exception:
+                    logger.exception("Could not flush warehouse table %s", table)
 
     async def start(self) -> None:
         if self._flush_task is None:
@@ -162,19 +188,18 @@ class DataWarehouse:
             )
 
     async def stop(self) -> None:
-        for table in list(self._buffers.keys()):
-            self._flush_table(table)
-        for writer in self._writers.values():
-            writer.close()
-        self._writers.clear()
-        if self._flush_task:
-            self._flush_task.cancel()
-            try:
-                await self._flush_task
-            except asyncio.CancelledError:
-                pass
+        try:
+            for table in list(self._buffers.keys()):
+                self._flush_table(table)
+        finally:
+            if self._flush_task:
+                self._flush_task.cancel()
+                try:
+                    await self._flush_task
+                except asyncio.CancelledError:
+                    pass
 
-    def record_launch(self, token_info: Any, signature: str, slot: int) -> None:
+    def record_launch(self, token_info: TokenInfo, signature: str, slot: int) -> None:
         dt = datetime.now(UTC)
         self._buffer_record(
             "launch",
@@ -193,14 +218,16 @@ class DataWarehouse:
                 "platform": token_info.platform.value
                 if hasattr(token_info.platform, "value")
                 else str(token_info.platform),
+                "signature": _sig_str(signature),
+                "slot": slot,
             },
         )
 
-    def record_trade(
+    def record_trade(  # noqa: PLR0913, PLR0917
         self,
         mint: str,
         wallet: str,
-        is_buy: bool,
+        is_buy: bool,  # noqa: FBT001
         sol_amount: float,
         token_amount: float,
         price: float,
@@ -218,12 +245,12 @@ class DataWarehouse:
                 "sol_amount": sol_amount,
                 "token_amount": token_amount,
                 "price_sol_per_token": price,
-                "signature": signature,
+                "signature": _sig_str(signature),
                 "slot": slot,
             },
         )
 
-    def record_copy_decision(
+    def record_copy_decision(  # noqa: PLR0913, PLR0917
         self,
         mint: str,
         source_wallet: str,
@@ -247,14 +274,14 @@ class DataWarehouse:
                 "entry_price": entry_price,
                 "buy_amount_sol": buy_amount_sol,
                 "modeled_impact_pct": modeled_impact_pct,
-                "tx_signature": tx_signature,
+                "tx_signature": _sig_str(tx_signature),
                 "fill_price": fill_price,
                 "latency_ms": latency_ms,
                 "slippage_diff": slippage_diff,
             },
         )
 
-    def record_exit(
+    def record_exit(  # noqa: PLR0913, PLR0917
         self,
         mint: str,
         source_wallet: str,
@@ -282,7 +309,7 @@ class DataWarehouse:
                 "hold_seconds": hold_seconds,
                 "pnl_pct": pnl_pct,
                 "pnl_sol": pnl_sol,
-                "sell_tx_signature": sell_tx_signature,
+                "sell_tx_signature": _sig_str(sell_tx_signature),
                 "exit_latency_ms": exit_latency_ms,
                 "modeled_impact_pct": modeled_impact_pct,
                 "actual_slippage_pct": actual_slippage_pct,
@@ -290,7 +317,6 @@ class DataWarehouse:
         )
 
     def record_wallet_features(self, features: dict[str, Any]) -> None:
-        dt = datetime.now(UTC)
         self._buffer_record("wallet_features", features)
 
 

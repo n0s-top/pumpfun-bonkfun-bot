@@ -1,12 +1,17 @@
 """Position management for take-profit / stop-loss exits."""
 
+from collections import deque
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum
 
 from solders.pubkey import Pubkey
 
+from trading.indicators import rsi
 from trading.pnl import CostBasis, Realised, format_price
+
+#: How many recent prices are kept for the optional RSI exit.
+_RSI_HISTORY_MAXLEN = 120
 
 
 class ExitReason(Enum):
@@ -20,6 +25,8 @@ class ExitReason(Enum):
     TIME_STOP = "time_stop"
     SOURCE_SELL = "source_sell"
     MANUAL = "manual"
+    RSI = "rsi"
+    FLOW_EXIT = "flow_exit"
 
 
 @dataclass
@@ -47,6 +54,16 @@ class Position:
     breakeven_after_percentage: float | None = None  # move SL to 0 after +X%
     time_stop_seconds: int | None = None  # separate from max_hold_time
     peak_price: float | None = None  # high-water mark for trailing stop
+    # Optional RSI exit; None disables it. `price_history` is filled by
+    # `record_price` and only read when `rsi_period` is set.
+    rsi_period: int | None = None
+    rsi_exit_below: float | None = None
+    rsi_exit_above: float | None = None
+    price_history: deque = field(
+        default_factory=lambda: deque(maxlen=_RSI_HISTORY_MAXLEN),
+        repr=False,
+        compare=False,
+    )
 
     # Status
     is_active: bool = True
@@ -60,7 +77,7 @@ class Position:
     realised: Realised = field(default_factory=Realised)
 
     @classmethod
-    def create_from_buy_result(
+    def create_from_buy_result(  # noqa: PLR0913, PLR0917
         cls,
         mint: Pubkey,
         symbol: str,
@@ -74,6 +91,9 @@ class Position:
         breakeven_after_percentage: float | None = None,
         time_stop_seconds: int | None = None,
         source_wallet: str = "",
+        rsi_period: int | None = None,
+        rsi_exit_below: float | None = None,
+        rsi_exit_above: float | None = None,
     ) -> "Position":
         """Create a position from a successful buy transaction.
 
@@ -116,9 +136,19 @@ class Position:
             time_stop_seconds=time_stop_seconds,
             peak_price=entry_price,
             source_wallet=source_wallet,
+            rsi_period=rsi_period,
+            rsi_exit_below=rsi_exit_below,
+            rsi_exit_above=rsi_exit_above,
         )
 
-    def should_exit(self, current_price: float) -> tuple[bool, ExitReason | None]:
+    def record_price(self, current_price: float) -> None:
+        """Keep a recent price for the optional RSI exit; non-positive is ignored."""
+        if current_price > 0:
+            self.price_history.append(current_price)
+
+    def should_exit(  # noqa: C901, PLR0911
+        self, current_price: float
+    ) -> tuple[bool, ExitReason | None]:
         """Check if position should be exited based on current conditions.
 
         Args:
@@ -164,6 +194,9 @@ class Position:
         ):
             return True, ExitReason.TRAILING_STOP
 
+        if self._rsi_exit():
+            return True, ExitReason.RSI
+
         if self.should_exit_on_time():
             return True, ExitReason.MAX_HOLD_TIME
 
@@ -171,6 +204,19 @@ class Position:
             return True, ExitReason.TIME_STOP
 
         return False, None
+
+    def _rsi_exit(self) -> bool:
+        """Whether the optional RSI exit fires; False unless configured and crossed."""
+        if not self.rsi_period or (
+            self.rsi_exit_below is None and self.rsi_exit_above is None
+        ):
+            return False
+        value = rsi(list(self.price_history), self.rsi_period)
+        if value is None:
+            return False
+        return (self.rsi_exit_below is not None and value <= self.rsi_exit_below) or (
+            self.rsi_exit_above is not None and value >= self.rsi_exit_above
+        )
 
     def should_exit_on_time(self) -> bool:
         """Check the one exit condition that needs no price.

@@ -15,6 +15,7 @@ another shape stays in that verifier. Each verifier still runs on its own.
 
 | Script | Checks |
 |---|---|
+| `verify_data_warehouse_append.py` | each flush writes readable Parquet files partitioned by the row's UTC date; later runs append files without truncating earlier data |
 | `verify_v2_account_layout.py` | buy_v2/sell_v2 account layouts and PDA/ATA derivations against `idl/pump_fun_idl.json`; quote config resolves `sol`/`usdc` aliases and raw mints, refuses a zero amount or an invalid mint, and falls back to `buy_amount` for SOL |
 | `verify_fee_recipient_rotation.py` | the normal fee recipients are the set pump.fun rotated to on 2026-11-25, a normal coin's trades pay every one of them and never a retired one, a mayhem coin still pays `MAYHEM_FEE`, and no retired recipient is left in `src/` or `cookbook/` code |
 | `verify_curve_account_sizes.py` | 125/151/256-byte curves all decode, fields appended since `create_v2` decode on a grown curve and read as zero on an older one, a curve under 125 bytes is refused, and nothing filters on account length |
@@ -96,6 +97,11 @@ another shape stays in that verifier. Each verifier still runs on its own.
 | `verify_copy_sizing.py` | the copy buy takes the configured amount when the wallet and curve allow it; the deployable-balance floor, a depleted wallet, a thin pool's impact cap and the dust minimum each refuse or shrink the size; the impact cap's size sits exactly at the limit and bad pool or cap input returns zero |
 | `verify_price_feed.py` | only a watched mint's listener marks are kept, a wait returns the first newer mark or times out, an update wakes a waiting monitor, a source sell is recorded even with an unusable price without advancing the mark, and unwatching drops the mark, version and signal |
 | `verify_bitquery_historical_data.py` | Bitquery Pump.fun trade rows normalize to Mako JSONL only for valid SOL-quoted trades, and the query is bounded to the requested program, time window, and page |
+| `verify_buyer_pattern_signals.py` | buyer-pattern rug signals over `(timestamp, sol_amount, wallet)` buys: empty and thin books stay neutral, a fresh-wallet crowd, a rug-wallet crowd, metronome timing, uniform sizes and a tight size cluster each trip their own limit, a varied organic book passes, and a zero-mean book does not divide by zero |
+| `verify_coin_classify.py` | speed-based coin fingerprint: `None` is UNKNOWN with no exit hints, each band edge is half-open (14.9s ROCKET, 15s BUILDER, 30s GRINDER, 60s SLOW_BURNER), each band carries its suggested trail fraction and max-hold window, and custom limits move both |
+| `verify_flow_exit.py` | order-flow exit decision over one snapshot: a whale dump fires at any age, the soft exits stay quiet before the hold window, past it no buying or negative flow while not in profit dumps, a profitable coin with positive flow holds, a zero-depth curve skips the whale-dump share test, and custom limits move the gate and the share |
+| `verify_indicators.py` | standard technical indicators over price/volume series: SMA/EMA/Wilder smoothing match hand-computed series, RSI is 100 for pure gains and 50 for a flat series and None when too short, VWAP weights the typical price by volume and refuses bad input, and Bollinger/volume-spike/price-change/drawdown match hand values and return None on short or non-positive input |
+| `verify_indicator_exit.py` | the opt-in RSI exit wired into `Position`: a falling series with `rsi_exit_below` and a rising series with `rsi_exit_above` each fire `ExitReason.RSI`, no RSI config never exits on RSI, too few recorded prices cannot fire, and `record_price` ignores non-positive prices |
 
 Two mainnet simulations, also no funds moved:
 

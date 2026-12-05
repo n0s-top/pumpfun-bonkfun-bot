@@ -18,8 +18,9 @@ platform: "pump_fun"
 
 # Trading strategy: "universal" (buys every accepted launch = sniping) or
 # "smart_money_copy" (copies proven wallets' first buys).
-# Universal is the active entry mode. Recent cost-sensitive walk-forward
-# results did not establish a reliable edge; keep size and risk limits small.
+# universal is the default: the full all-data backtest (size 0.02, min-liq 0.5)
+# ranked it first on held-out test (n=84, PF 3.69, net_no_best +0.34), above
+# both the smart_money_copy and random baselines.
 strategy: "universal"
 # File of extra proven wallet addresses (JSON list or one-per-line text),
 # merged with the three.ws API leaderboard. Leave null to use API only.
@@ -80,11 +81,15 @@ trade:
   max_daily_loss_sol: 0.15
   max_drawdown_sol: 0.20
   position_size_equity_pct: 0.10
+  # Block new buys once open positions' unrealized PnL is below this (SOL).
+  max_unrealized_loss_sol: 0.10
+  # Cap total capital deployed across open positions (SOL).
+  max_portfolio_heat_sol: 0.15
 
   # Exit strategy configuration (TP / SL / hold-time cap)
+  # Aligned to the full-backtest winner (TP 1.0 / SL 0.2 / hold 120 / op 16 / trail 0.2).
   exit_strategy: "tp_sl"
-  # Current settings retained pending a larger, execution-calibrated sample.
-  take_profit_percentage: 3.0
+  take_profit_percentage: 1.0
   stop_loss_percentage: 0.20
   max_hold_time: 120
   max_exit_sell_attempts: 3

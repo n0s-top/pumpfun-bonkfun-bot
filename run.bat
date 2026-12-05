@@ -17,7 +17,11 @@ echo Starting bot 24/7. Press Ctrl+C to stop.
 echo Logs: logs\watchdog.log and logs\bot-copy-smw_*.log
 if /i "%~1"=="--stream" (
     echo Opening the live dashboard in a second window ...
-    start "PUMP.FUN Smart Money Copy - Live" cmd /k "chcp 65001 >nul & python ""%~dp0stream.py"""
+    if exist "%~dp0.venv\Scripts\python.exe" (
+        start "PUMP.FUN Smart Money Copy - Live" cmd /k "chcp 65001 >nul & "%~dp0.venv\Scripts\python.exe" "%~dp0stream.py""
+    ) else (
+        start "PUMP.FUN Smart Money Copy - Live" cmd /k "chcp 65001 >nul & python "%~dp0stream.py""
+    )
 )
 echo.
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\run_bot_forever.ps1"

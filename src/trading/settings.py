@@ -124,6 +124,11 @@ class TraderSettings:
     trailing_stop_percentage: float | None = None
     breakeven_after_percentage: float | None = None
     time_stop_seconds: int | None = None
+    # RSI exit (opt-in; None disables). Exit when RSI(period) crosses a bound:
+    # below rsi_exit_below (oversold dump) or above rsi_exit_above (overbought).
+    rsi_period: int | None = None
+    rsi_exit_below: float | None = None
+    rsi_exit_above: float | None = None
     price_check_interval: int = 10
     max_exit_sell_attempts: int = DEFAULT_MAX_EXIT_SELL_ATTEMPTS
     # Positions whose exit runs at once; the bot takes no new coin while this
@@ -147,6 +152,16 @@ class TraderSettings:
     max_unrealized_loss_sol: float | None = None
     # Cap total capital deployed across open positions (SOL). None: off.
     max_portfolio_heat_sol: float | None = None
+
+    # Order-flow exit (opt-in; False disables). Dumps a position on a whale sell,
+    # buying drying up, or net flow turning negative while not in meaningful
+    # profit. Thresholds mirror `flow_exit.FlowExitLimits`.
+    flow_exit: bool = False
+    flow_exit_min_hold_seconds: float = 90.0
+    flow_exit_max_large_sell_curve_pct: float = 10.0
+    flow_exit_min_buys: int = 1
+    flow_exit_exhaustion_net_flow_sol: float = -0.1
+    flow_exit_exhaustion_min_mult: float = 1.1
 
     enable_dynamic_priority_fee: bool = False
     enable_fixed_priority_fee: bool = True

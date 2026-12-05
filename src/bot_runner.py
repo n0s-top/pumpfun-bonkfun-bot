@@ -152,11 +152,16 @@ with SIGTERM. Both stop the bots the same way."""
 
 
 def _log_file(stem: str) -> str:
-    """`logs/<stem>_<timestamp>.log`, creating `logs/`."""
+    """`logs/<stem>_<timestamp>_<pid>.log`, creating `logs/`.
+
+    The pid keeps a parent and its multiprocessing child from writing the same
+    file (which duplicated every line); `stream.py` still finds it by the
+    `<stem>_*.log` glob.
+    """
     log_dir = Path("logs")
     log_dir.mkdir(exist_ok=True)
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    return str(log_dir / f"{stem}_{timestamp}.log")
+    return str(log_dir / f"{stem}_{timestamp}_{os.getpid()}.log")
 
 
 def setup_logging(bot_name: str) -> logging.Handler | None:
@@ -253,8 +258,13 @@ def build_trader_settings(
         smart_money_exit_on_source_sell=cfg.get("smart_money", {}).get(
             "exit_on_source_sell", True
         ),
-        smart_money_min_size_sol=cfg.get("smart_money", {}).get(
-            "min_size_sol", 0.005
+        smart_money_min_size_sol=cfg.get("smart_money", {}).get("min_size_sol", 0.005),
+        smart_money_kelly_sizing=cfg.get("smart_money", {}).get("kelly_sizing", False),
+        smart_money_kelly_fraction=cfg.get("smart_money", {}).get(
+            "kelly_fraction", 0.25
+        ),
+        smart_money_kelly_max_position_pct=cfg.get("smart_money", {}).get(
+            "kelly_max_position_pct", 0.10
         ),
         smart_money_rugcheck=cfg.get("smart_money", {}).get("rugcheck", False),
         smart_money_rugcheck_max_score=cfg.get("smart_money", {}).get(
@@ -280,6 +290,9 @@ def build_trader_settings(
         trailing_stop_percentage=cfg["trade"].get("trailing_stop_percentage"),
         breakeven_after_percentage=cfg["trade"].get("breakeven_after_percentage"),
         time_stop_seconds=cfg["trade"].get("time_stop_seconds"),
+        rsi_period=cfg["trade"].get("rsi_period"),
+        rsi_exit_below=cfg["trade"].get("rsi_exit_below"),
+        rsi_exit_above=cfg["trade"].get("rsi_exit_above"),
         price_check_interval=cfg["trade"].get("price_check_interval", 10),
         max_exit_sell_attempts=cfg["trade"].get(
             "max_exit_sell_attempts", DEFAULT_MAX_EXIT_SELL_ATTEMPTS
@@ -292,6 +305,19 @@ def build_trader_settings(
         position_size_equity_pct=cfg["trade"].get("position_size_equity_pct"),
         max_unrealized_loss_sol=cfg["trade"].get("max_unrealized_loss_sol"),
         max_portfolio_heat_sol=cfg["trade"].get("max_portfolio_heat_sol"),
+        # Order-flow exit (opt-in)
+        flow_exit=cfg["trade"].get("flow_exit", False),
+        flow_exit_min_hold_seconds=cfg["trade"].get("flow_exit_min_hold_seconds", 90.0),
+        flow_exit_max_large_sell_curve_pct=cfg["trade"].get(
+            "flow_exit_max_large_sell_curve_pct", 10.0
+        ),
+        flow_exit_min_buys=cfg["trade"].get("flow_exit_min_buys", 1),
+        flow_exit_exhaustion_net_flow_sol=cfg["trade"].get(
+            "flow_exit_exhaustion_net_flow_sol", -0.1
+        ),
+        flow_exit_exhaustion_min_mult=cfg["trade"].get(
+            "flow_exit_exhaustion_min_mult", 1.1
+        ),
         # Listener configuration
         listener_type=cfg["filters"]["listener_type"],
         # Geyser configuration (if applicable)

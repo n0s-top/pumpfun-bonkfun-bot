@@ -143,7 +143,7 @@ def _stub_implementations(curve_manager: object) -> PlatformImplementations:
 
 
 def _make_buyer(client: _StubClient, **kwargs: float) -> PlatformAwareBuyer:
-    async def no_fee(_accounts: list) -> None:
+    async def no_fee(*_args: object, **_kwargs: object) -> None:
         return None
 
     fee_manager = SimpleNamespace(calculate_priority_fee=no_fee)

@@ -141,6 +141,8 @@ class UniversalTrader:
     _has_chain_checks = False
     _balance_read: asyncio.Task | None = None
     _balance_read_at = float("-inf")
+    #: Background task logging the wallet balance so the monitor stays live.
+    _balance_log_task: asyncio.Task | None = None
 
     #: Quote mints whose accounts post-session cleanup never closes, empty or
     #: not: the configured ones are added at start. Also a class default:
@@ -401,6 +403,12 @@ class UniversalTrader:
 
         await self._warm_up()
 
+        # Log the wallet balance periodically so the monitor's balance stays live
+        # (the universal trader otherwise never emits a "Wallet balance" line).
+        self._balance_log_task = asyncio.create_task(
+            self._balance_log_loop(), name="balance-log"
+        )
+
         if self.settings.health_port:
             self._health_server = HealthServer(
                 host="127.0.0.1",
@@ -457,6 +465,8 @@ class UniversalTrader:
         finally:
             if self._balance_read is not None:
                 self._balance_read.cancel()
+            if self._balance_log_task is not None:
+                self._balance_log_task.cancel()
             if self._health_server is not None:
                 await self._health_server.stop()
                 self._health_server = None
@@ -481,6 +491,16 @@ class UniversalTrader:
         # non-existent ATA and reverts every trade -- fail startup instead.
         await self._resolve_quote_token_programs()
         await self._read_balance()
+
+    async def _balance_log_loop(self) -> None:
+        """Log `Wallet balance: <sol> SOL` every 30s for the live monitor."""
+        while True:
+            try:
+                balance = await self.solana_client.get_sol_balance(self.wallet.pubkey)
+                logger.info(f"Wallet balance: {lamports_to_sol(balance):.6f} SOL")
+            except Exception as e:  # noqa: BLE001 - a missed read keeps the last value
+                logger.warning(f"Could not read the wallet's balance: {e!s}")
+            await asyncio.sleep(30)
 
     def _check_balance(self, *, recheck: bool = False) -> None:
         """Read the wallet's balance in the background, off the buy path.

@@ -10,6 +10,9 @@ from urllib.parse import urlsplit
 # Global dict to store loggers
 _loggers: dict[str, logging.Logger] = {}
 
+# Whether the shared console handler has been attached to the root logger.
+_console_installed = False
+
 # HTTP and RPC clients that log a full request URL at INFO. Silencing them is
 # the first line of defence, but only that: solana-py 0.40 swapped httpx for
 # httpx2, which renamed the logger and silently reopened the leak this list was
@@ -284,12 +287,38 @@ def get_logger(name: str, level: int = logging.INFO) -> logging.Logger:
     # redaction still gets it; see install_secret_redaction for why a filter on
     # a handler would not be enough.
     install_secret_redaction()
+    _install_console_handler()
 
     logger = logging.getLogger(name)
     logger.setLevel(level)
 
     _loggers[name] = logger
     return logger
+
+
+def _install_console_handler() -> None:
+    """Attach one stdout handler to the root logger, once.
+
+    Without this the bot only writes to its log file, so a foreground run shows
+    nothing. A FileHandler is a StreamHandler subclass, so it is excluded to
+    avoid treating the file as the console. Redaction is installed by the
+    caller before this runs, so the console is masked the same as the file.
+    """
+    global _console_installed
+    if _console_installed:
+        return
+    root_logger = logging.getLogger()
+    for handler in root_logger.handlers:
+        if isinstance(handler, logging.StreamHandler) and not isinstance(
+            handler, logging.FileHandler
+        ):
+            _console_installed = True
+            return
+    console = logging.StreamHandler()
+    console.setLevel(logging.INFO)
+    console.setFormatter(log_line_formatter())
+    root_logger.addHandler(console)
+    _console_installed = True
 
 
 def setup_file_logging(

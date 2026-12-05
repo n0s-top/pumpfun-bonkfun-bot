@@ -5,10 +5,16 @@
 # Usage (foreground):  powershell -ExecutionPolicy Bypass -File tools\run_bot_forever.ps1
 
 $ErrorActionPreference = "Continue"
-# Paper mode: no real funds move (both universal + copy-smw bots dry-run).
-$env:PUMPBOT_DRY_RUN = "1"
+# LIVE mode: real funds move. Set to "1" to go back to paper trading.
+$env:PUMPBOT_DRY_RUN = "0"
 $Repo = Split-Path -Parent $PSScriptRoot
 Set-Location -LiteralPath $Repo
+
+# Prefer the project venv's interpreter: it carries the pinned deps
+# (base58, solders, solana, ...). A bare "python" on PATH may be a system
+# install without them, which fails at import before any log is written.
+$VenvPython = Join-Path $Repo ".venv\Scripts\python.exe"
+$Python = if (Test-Path -LiteralPath $VenvPython) { $VenvPython } else { "python" }
 
 $LogDir = Join-Path $Repo "logs"
 if (-not (Test-Path -LiteralPath $LogDir)) { New-Item -ItemType Directory -Path $LogDir | Out-Null }
@@ -35,7 +41,7 @@ while ($true) {
     $attempt++
     Clear-Locks
     Write-Log "Starting bot (attempt $attempt)"
-    $p = Start-Process -FilePath "python" -ArgumentList "src/bot_runner.py" -WorkingDirectory $Repo -PassThru -WindowStyle Hidden
+    $p = Start-Process -FilePath $Python -ArgumentList "src/bot_runner.py" -WorkingDirectory $Repo -PassThru -NoNewWindow
     Write-Log "Bot pid=$($p.Id)"
     while (-not $p.HasExited) { Start-Sleep -Seconds 5 }
     Write-Log "Bot exited code=$($p.ExitCode); restarting in 10s"

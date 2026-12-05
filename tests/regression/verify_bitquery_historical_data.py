@@ -90,21 +90,19 @@ check(
 
 start = datetime(2026, 12, 1, tzinfo=UTC)
 end = datetime(2026, 12, 2, tzinfo=UTC)
-query = build_query(start, end, page_size=100, offset=200)
+query = build_query(page_size=100, offset=200)
 check("query filters Pump.fun program", PUMP_FUN_PROGRAM in query, want=True)
-check(
-    "query includes bounded timestamps",
-    'since: "2026-12-01T00:00:00Z"' in query
-    and 'till: "2026-12-02T00:00:00Z"' in query,
-    want=True,
-)
 check("query page cap and offset", "count: 100, offset: 200" in query, want=True)
 
 requested_offsets: list[str] = []
+requested_variables: list[dict[str, str]] = []
 
 
-def fake_request_page(query_text: str, _token: str) -> dict[str, object]:
+def fake_request_page(
+    query_text: str, _token: str, variables: dict[str, str]
+) -> dict[str, object]:
     requested_offsets.append(query_text)
+    requested_variables.append(variables)
     if "offset: 0" in query_text:
         return {"Trading": {"Trades": [row, row]}}
     return {"Trading": {"Trades": [{**row, "TransactionHeader": {"Hash": "next"}}]}}
@@ -124,9 +122,15 @@ with TemporaryDirectory() as temp_dir:
                 end=end,
                 page_size=2,
                 max_pages=3,
+                chunk_hours=24,
             ),
         )
     check("pagination stops at short page", len(requested_offsets), 2)
+    check(
+        "requests carry bounded timestamp variables",
+        requested_variables[0],
+        {"start": "2026-12-01T00:00:00Z", "end": "2026-12-02T00:00:00Z"},
+    )
     check("duplicate rows deduplicated", rows_written, 2)
     check("rows seen includes duplicate", rows_seen, 3)
     check("JSONL output is readable", len(output.read_text().splitlines()), 2)

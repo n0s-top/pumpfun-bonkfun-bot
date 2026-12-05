@@ -49,7 +49,7 @@ async def _until(condition: Callable[[], bool], timeout: float = 3.0) -> bool:
     return True
 
 
-async def _no_fee(_accounts: list) -> None:
+async def _no_fee(*_args: object, **_kwargs: object) -> None:
     return None
 
 
